@@ -23,7 +23,7 @@ func TestRemoteMagpieKeyLimitCards(t *testing.T) {
 	fresh(t)
 	t.Setenv("MAGPIE_ADDR", "")
 	budget.Forget()
-	now := pinLimitClock(t)
+	pinLimitClock(t)
 	limitedUpstream(t, 0)
 	keys, secrets := newCaller(t, "Laptop", "Desk")
 	setLimit(t, keys[0].ID, &access.Limit{Period: "day", Tokens: 1000})
@@ -71,41 +71,21 @@ func TestRemoteMagpieKeyLimitCards(t *testing.T) {
 			t.Fatal(res.Status)
 		}
 	}
-	// a request is counted once its reply is written, so a little
-	// after the client has it
-	settled := func(k access.Key, calls int) {
-		t.Helper()
-		all, _ := access.List()
-		for _, a := range all {
-			if a.ID == k.ID {
-				k = a
-			}
-		}
-		for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(10 * time.Millisecond) {
-			if st := budget.Of(k, now); st != nil && st.Calls == calls && st.InFlight == 0 {
-				return
-			}
-		}
-		t.Fatalf("%s never counted %d calls", k.Name, calls)
-	}
 	chat(secrets[0])
 	chat(secrets[1])
 	chat(secrets[1])
-	settled(keys[0], 1)
-	settled(keys[1], 2)
 	provider.RefreshUsage(ctx, "office/~keys", "")
 	cs = cards()
-	if l := cs["laptop"]; tokens(l) != 350 || *l.GatewayKey.TokensLeft != 650 || l.GatewayKey.Calls != 1 || l.GatewayKey.Period != "day" || l.Windows[0].ResetsAt == nil {
+	if l := cs["laptop"]; tokens(l) != 0 || *l.GatewayKey.TokensLeft != 1000 || l.GatewayKey.Calls != 0 || l.GatewayKey.Spent || l.GatewayKey.Period != "day" || l.Windows[0].ResetsAt == nil {
 		t.Errorf("laptop after its request: %+v %+v", l, l.GatewayKey)
 	}
-	if d := cs["desk"]; tokens(d) != 700 || *d.GatewayKey.TokensLeft != 4300 || d.GatewayKey.Calls != 2 {
+	if d := cs["desk"]; tokens(d) != 0 || *d.GatewayKey.TokensLeft != 5000 || d.GatewayKey.Calls != 0 || d.GatewayKey.Spent {
 		t.Errorf("desk after its requests: %+v %+v", d, d.GatewayKey)
 	}
-	// one key's refresh reads that key only
+	// one key's refresh reads that key only; neither key's cap moves
 	chat(secrets[1])
-	settled(keys[1], 3)
 	provider.RefreshUsage(ctx, "office/~keys", "laptop")
-	if d := cards()["desk"]; tokens(d) != 700 {
+	if d := cards()["desk"]; tokens(d) != 0 {
 		t.Errorf("desk read again by laptop's refresh: %v", tokens(d))
 	}
 	// no limit
@@ -129,7 +109,7 @@ func TestRemoteMagpieKeyLimitCards(t *testing.T) {
 	}
 	provider.RefreshUsage(ctx, "office/~keys", "laptop")
 	if l := cards()["laptop"]; len(l.Windows) != 2 || l.Windows[0].Name != "Tokens this cycle" || l.Windows[1].Name != "Tokens this week" ||
-		l.Windows[1].Amount != 350 || l.Windows[1].Limit != 300 || l.GatewayKey.Period != "week" || !l.GatewayKey.Spent {
+		l.Windows[1].Amount != 0 || l.Windows[1].Limit != 300 || l.GatewayKey.Period != "hours" || l.GatewayKey.Spent {
 		t.Errorf("laptop with two limits: %+v %+v", l, l.GatewayKey)
 	}
 }

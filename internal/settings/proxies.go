@@ -392,15 +392,3 @@ func MergeProxies(cur, in []NamedProxy, keys bool) []NamedProxy {
 	}
 	return out
 }
-
-// RestoreProxies puts the proxies another computer sent into this one's
-// (MergeProxies), where a restore or a sync brings them.
-func RestoreProxies(in []NamedProxy, keys bool) error {
-	s := Load()
-	merged := MergeProxies(s.Proxies, in, keys)
-	if slices.EqualFunc(merged, s.Proxies, NamedProxy.Equal) {
-		return nil
-	}
-	s.Proxies = merged
-	return Save(s)
-}

@@ -14,7 +14,6 @@ import (
 
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/appdir"
-	"github.com/yetone/magpie/internal/library"
 )
 
 // fakes puts a fake in for everything Run asks of the system, and records
@@ -240,12 +239,9 @@ func TestRunTakesClaudeMagpie(t *testing.T) {
 	})
 }
 
-// Skills and servers the user's agents use from the Library stay; the
-// rest of magpie's folder goes.
-func TestDataKeepsLibraryInUse(t *testing.T) {
+// 卸载删掉 magpie 自己的配置和用量，不再为资料库单独留下文件夹。
+func TestDataRemovesMagpieFiles(t *testing.T) {
 	fakes(t, nil, map[string]bool{}, nil)
-	skill := filepath.Join(library.Dir(), "skills", "docx", "SKILL.md")
-	write(t, skill, "# docx")
 	settings := filepath.Join(appdir.Config(), "settings.json")
 	write(t, settings, "{}")
 	write(t, filepath.Join(appdir.Config(), "usage", "2026-10.db"), "x")
@@ -255,25 +251,8 @@ func TestDataKeepsLibraryInUse(t *testing.T) {
 	if !gone(t, settings) || !gone(t, filepath.Join(appdir.Config(), "usage")) {
 		t.Fatal("magpie's own files left")
 	}
-	if gone(t, skill) {
-		t.Fatal("a skill in use removed")
-	}
-	if len(r.Kept) != 1 || r.Kept[0].What != library.Dir() {
+	if len(r.Kept) != 0 {
 		t.Fatalf("kept %+v", r.Kept)
-	}
-
-	// an empty Library goes with the rest, a download or an install
-	// left in its hidden folders too: magpie's, not the user's
-	os.RemoveAll(filepath.Join(library.Dir(), "skills", "docx"))
-	for _, d := range []string{".downloads/magpie-skill-1/skills/pdf", ".installing/pdf"} {
-		if err := os.MkdirAll(filepath.Join(library.Dir(), filepath.FromSlash(d)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	r = &Report{}
-	Data(r)
-	if !gone(t, appdir.Config()) || len(r.Kept) != 0 {
-		t.Fatalf("empty library kept: %+v", r)
 	}
 }
 

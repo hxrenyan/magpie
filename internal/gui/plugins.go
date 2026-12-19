@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -14,15 +13,11 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/agent"
-	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/ghtoken"
 	"github.com/yetone/magpie/internal/lazyre"
-	"github.com/yetone/magpie/internal/library"
-	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
-	"github.com/yetone/magpie/internal/skillscan"
 	"github.com/yetone/magpie/internal/usage"
 )
 
@@ -161,10 +156,6 @@ type pluginEntryJSON struct {
 	// Pinned is whether its spec names a version (plugin.Pinned): it
 	// stays at it, and takes no automatic updates choice
 	Pinned bool `json:"pinned,omitempty"`
-	// Middleware is the gateway middleware it has, run in the gateway
-	// rather than the host: its hooks, how often they ran and how long
-	// they took, and why it didn't load
-	Middleware *middleware.State `json:"middleware,omitempty"`
 	// Named is whether Providers is the plugins' own answer, rather than an
 	// empty list kept from before they were last asked: only then can the
 	// row say a plugin signs in to nothing (#1112)
@@ -215,9 +206,6 @@ type pluginEntryJSON struct {
 	// offers every agent under MCP's name: with their descriptions while
 	// the host runs, by name alone from what it noted last when it doesn't
 	Tools []pluginToolJSON `json:"tools,omitempty"`
-	// ToolsServer is the Library's server of those tools, whose agents
-	// the row turns them off and on for (chengming0v0 on Discord)
-	ToolsServer *library.PluginServer `json:"toolsServer,omitempty"`
 	// Idle is set on a provider-only plugin that has neither been signed in
 	// nor received gateway calls for at least 30 days (gandli on X).
 	Idle *pluginIdleJSON `json:"idle,omitempty"`
@@ -293,7 +281,7 @@ type pluginsJSON struct {
 	// JSRoutings: the routings JS gateway plugins serve now, as in the
 	// state, so one a plugin installed or switched on here serves is in
 	// every routing picker at once
-	JSRoutings []middleware.Routing `json:"jsRoutings"`
+	JSRoutings []jsRouting `json:"jsRoutings"`
 }
 
 // registryJSON is plugin.Registry with its file's path as the page shows it.
@@ -306,7 +294,7 @@ func registryJSON() plugin.RegistryInUse {
 }
 
 func pluginsState(ctx context.Context, w Windows) pluginsJSON {
-	s := pluginsJSON{Plugins: []pluginEntryJSON{}, Bun: plugin.HasBun(), BunVer: plugin.BunInUse(), Movable: provider.MoveCandidates(), Picker: w != nil && !isWeb(w), Mirror: settings.Shared().ChinaMirror, Registry: registryJSON(), Leftovers: plugin.Leftovers(), JSRoutings: middleware.Routings()}
+	s := pluginsJSON{Plugins: []pluginEntryJSON{}, Bun: plugin.HasBun(), BunVer: plugin.BunInUse(), Movable: provider.MoveCandidates(), Picker: w != nil && !isWeb(w), Mirror: settings.Shared().ChinaMirror, Registry: registryJSON(), Leftovers: plugin.Leftovers()}
 	if s.Leftovers == nil {
 		s.Leftovers = []plugin.Leftover{}
 	}
@@ -342,11 +330,8 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 			}
 		}
 	}
-	toolNames := gateway.ToolNames(tools)
-	var servers map[string]library.PluginServer
-	if len(tools) > 0 {
-		servers = library.PluginServers()
-	}
+	toolNames := map[string]map[string]string{}
+	_ = tools
 	// each plugin's subscriptions, by the names it gave last (plugin.Cached,
 	// which holds them without starting the host or asking anyone, and asks
 	// the plugins again in the background when a sign-in or the plugins
@@ -375,7 +360,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 	now := pluginsNow()
 	// npm's newest, as it said last: asking it again is /api/plugins/npm's
 	known := plugin.InfoCached(npmNames(l.Plugins))
-	mws := middleware.States()
 	gws := plugin.GatewayStates(ctx)
 	var agentErrs map[string]string
 	for _, e := range l.Plugins {
@@ -427,9 +411,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 		}
 		if lk, ok := looks[e.Spec]; ok && !plugin.IsPath(e.Spec) {
 			j.Looked = &lk
-		}
-		if m, ok := mws[e.Spec]; ok {
-			j.Middleware = &m
 		}
 		if file, only := plugin.Middleware(plugin.Target(e.Spec)); file != "" {
 			j.IsMiddleware, j.MiddlewareOnly = true, only
@@ -489,9 +470,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 			}
 			for _, x := range pt.Tools {
 				j.Tools = append(j.Tools, pluginToolJSON{Name: x.Name, Description: x.Description, MCP: toolNames[e.Spec][x.Name]})
-			}
-			if sv, ok := servers[plugin.Name(e.Spec)]; ok && len(j.Tools) > 0 {
-				j.ToolsServer = &sv
 			}
 		}
 		j.Moved = provider.MovedOnto(e.Spec)
@@ -725,7 +703,7 @@ func pluginIdleOf(j pluginEntryJSON, ps []plugin.Provider, lastUsed map[string]t
 		return nil
 	}
 	if j.IsMiddleware || j.IsGateway || j.IsAgent || j.IsPage || j.IsPrivacy || j.InMagpieOnly ||
-		j.Middleware != nil || j.Gateway != nil || j.Agent != nil || j.Page != nil ||
+		j.Gateway != nil || j.Agent != nil || j.Page != nil ||
 		len(j.Panels) > 0 || len(j.Actions) > 0 || len(j.Tools) > 0 {
 		return nil
 	}
@@ -1030,22 +1008,7 @@ func pluginRoutes(mux *http.ServeMux, w Windows) {
 	// or one's findings. Its package as installed on this computer, not
 	// what it fetched into node_modules; nothing is fetched or sent.
 	mux.HandleFunc("GET /api/plugins/scan", func(rw http.ResponseWriter, r *http.Request) {
-		if spec := r.URL.Query().Get("spec"); spec != "" {
-			rep, err := library.ScanPackage(plugin.Target(spec))
-			if err != nil {
-				fail(rw, err)
-				return
-			}
-			writeJSON(rw, rep)
-			return
-		}
-		out := map[string]library.ScanSummary{}
-		for _, e := range plugin.Load().Plugins {
-			if rep, err := library.ScanPackage(plugin.Target(e.Spec)); err == nil && len(rep.Findings) > 0 {
-				out[e.Spec] = library.SummaryOf(rep)
-			}
-		}
-		writeJSON(rw, out)
+		writeJSON(rw, map[string]any{})
 	})
 	// add, remove, update, turn on or off, update by itself or not: each
 	// answers with the list; an add the plugin check held answers
@@ -1082,12 +1045,7 @@ func pluginRoutes(mux *http.ServeMux, w Windows) {
 		var err error
 		switch r.PathValue("op") {
 		case "add":
-			var held *skillscan.Report
-			_, err = addPlugin(pluginHold(ctx, in.Seen, &held), in.Spec)
-			if h := (*plugin.CheckHeld)(nil); errors.As(err, &h) && held != nil {
-				writeJSON(rw, map[string]any{"held": map[string]any{"spec": in.Spec, "report": held}})
-				return
-			}
+			_, err = addPlugin(ctx, in.Spec)
 		case "remove":
 			err = removePlugin(ctx, in.Spec)
 		case "update":
@@ -1288,20 +1246,3 @@ func taggedWhyKind(err error) string {
 	return ""
 }
 
-// pluginHold has a new plugin's add read the plugin check over the
-// package bun just fetched, with its install scripts off and before
-// anything loads it, and hold it back (taken out again) when the check
-// warns of more than the seen the user installed past: the page shows
-// the findings, and Install again sends their count. Its report goes in
-// *held.
-func pluginHold(ctx context.Context, seen int, held **skillscan.Report) context.Context {
-	return plugin.WithHold(ctx, func(target string) error {
-		rep, err := library.ScanPackage(target)
-		if err != nil || rep.Warns() <= seen {
-			// a package that can't be read is the add's to refuse
-			return nil
-		}
-		*held = rep
-		return fmt.Errorf("the plugin check found %d warnings", rep.Warns())
-	})
-}

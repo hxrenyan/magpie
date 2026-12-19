@@ -10,8 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/groupshare"
-	"github.com/yetone/magpie/internal/libshare"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
 )
@@ -40,10 +38,8 @@ func stashImport(link string) string {
 		if _, err := plugin.ParseLink(link); err != nil {
 			in.Error = err.Error()
 		}
-	} else if _, ok := groupView(link, time.Time{}); !ok && isGroupLink(link) {
-		in.Error = "this link names no routing group shared on usemagpie.ai: copy it again from the group's page"
-	} else if _, id := libshare.LinkID(link); id == "" && isLibLink(link) {
-		in.Error = "this link names nothing shared on usemagpie.ai: copy it again from its page"
+	} else if isGroupLink(link) || isLibLink(link) {
+		in.Error = "this link is for a feature magpie no longer has"
 	} else if p, err := provider.ParseImport(link); err != nil {
 		in.Error = err.Error()
 	} else {
@@ -92,20 +88,7 @@ func pluginView(link string, now time.Time) (view string, ok bool) {
 // false for any other link, and, opening nothing, for one that came too
 // soon after the last, as pluginView.
 func groupView(link string, now time.Time) (view string, ok bool) {
-	if !isGroupLink(link) {
-		return "", false
-	}
-	id := groupshare.LinkID(link)
-	if id == "" {
-		return "", false // stashImport says it can't be read
-	}
-	pluginLinks.Lock()
-	defer pluginLinks.Unlock()
-	if d := now.Sub(pluginLinks.at); !pluginLinks.at.IsZero() && d >= 0 && d < pluginLinkGap {
-		return "", true
-	}
-	pluginLinks.at = now
-	return "groups&shared=" + id, true
+	return "", false
 }
 
 // libView is the window's address for a link to a rule or a set of
@@ -115,20 +98,7 @@ func groupView(link string, now time.Time) (view string, ok bool) {
 // library's client.js). ok is false for any other link, and, opening
 // nothing, for one that came too soon after the last, as pluginView.
 func libView(link string, now time.Time) (view string, ok bool) {
-	if !isLibLink(link) {
-		return "", false
-	}
-	kind, id := libshare.LinkID(link)
-	if id == "" {
-		return "", false // stashImport says it can't be read
-	}
-	pluginLinks.Lock()
-	defer pluginLinks.Unlock()
-	if d := now.Sub(pluginLinks.at); !pluginLinks.at.IsZero() && d >= 0 && d < pluginLinkGap {
-		return "", true
-	}
-	pluginLinks.at = now
-	return "library&libshared=" + kind + ":" + id, true
+	return "", false
 }
 
 // isLibLink reports whether link is a magpie://rule or

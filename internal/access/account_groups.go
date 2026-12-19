@@ -100,10 +100,6 @@ func AccountGroups() ([]AccountGroup, error) {
 	return loadGroups()
 }
 
-// ExportGroups are the account groups for a backup; RestoreGroups puts
-// a backup's back.
-func ExportGroups() ([]AccountGroup, error) { return AccountGroups() }
-
 func RestoreGroups(gs []AccountGroup) error {
 	mu.Lock()
 	defer mu.Unlock()

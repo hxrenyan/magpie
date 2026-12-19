@@ -6,8 +6,6 @@ These pages describe current responsibilities, runtime paths, state, and contrac
 | --- | --- |
 | Built-in subscriptions moving to plugins | [Provider and plugin ownership](provider-plugins.md) |
 | Built-in plugins: registry, lifecycle, plugins.yml, presets, settings schemas, the window's kernel (slots, error boundary, kit) | [Plugin runtime](plugin-runtime.md) |
-| Plugins that run on the gateway's requests and replies | [Gateway middleware](gateway-middleware.md) |
-| Tools that plugins give, offered to every agent as an MCP server | [Plugin tools](plugin-tools.md) |
 | Plugins that await context recall and observe completed replies | [Asynchronous gateway request hooks](gateway-request-hooks.md) |
 | Claude subscription turns across Claude Code runs | [Claude subscription bridge](claude-subscription-bridge.md) |
 | Driving an agent's interactive terminal UI in a pseudo-terminal of magpie's own | [TUI driving](tui-driving.md) |
@@ -15,16 +13,11 @@ These pages describe current responsibilities, runtime paths, state, and contrac
 | Gateway Session Aggregation | [Gateway Session Aggregation](gateway-sessions.md) |
 | Connecting an agent's config to the gateway, drift, disconnect, WSL twins | [Agent wiring](agent-wiring.md) |
 | Providers, keys, subscription accounts, refresh and allowance | [Providers and accounts](providers-accounts.md) |
-| Instructions, MCP servers, skills and RTK written into agents | [Library](library.md) |
-| One MCP server, magpie, given to every agent in place of the Library's servers | [MCP router](mcp-router.md) |
-| Memory shared by every agent: the memory MCP server, the digest in instructions, the Memory tab | [Memory](memory.md) |
-| Pages agents make for the user: the artifacts MCP server, the sandboxed pages, Work › Artifacts, Claude Code's own Artifact tool left out | [Artifacts](artifacts.md) |
-| Antigravity's fast-tools plugin: batched search, reads, edits and checks (MCP), the workspace snapshot hook, the rules | [Fast tools](fast-tools.md) |
-| One skill, magpie-skills (or a name the user gives it), listing the Library's skills in place of each agent's own | [Skill router](skill-router.md) |
 | Tray, panel, window, `magpie web` and the page's JSON API | [GUI app shell](gui-shell.md) |
-| Encrypted backups and setup synchronization over WebDAV, S3 or GitHub | [Sync and backup](sync-backup.md) |
 
 A subsystem can span several packages or repositories. Its reference describes the behavior those parts provide together; it does not need to list every function.
+
+产品里只留 Agent、会话、供应商、路由、网关、用量、脱敏。下面这些不再是当前行为，对应代码已经删掉：资料库、记忆、产物、快速工具、技能路由、MCP 路由、网关中间件、插件工具、同步备份、可观测性、预热签到、网页搜索插件。密钥上写过的限额不再拦截请求；用量账本照常记，网关页仍显示这把密钥今天、本月和累计用了多少，限额本身按未使用展示。用户自建的路由组在网关里不再列出，也不再路由；同一模型多家供应商的自动故障转移还在。已保存的轮流、权重、最便宜这类策略读出来按名单顺序走，不报错。旧的 `settings.json` / `providers.json` 里多出来的字段会被忽略。
 
 ## Maintain a reference
 

@@ -392,14 +392,6 @@ preset, key and models handed to magpie, its name and loaded icon, and that
 the key is not displayed. Only the landing page's automatic external-app
 handoff is suppressed; every resource comes from local site files.
 
-`artifacts-page.test.cjs` checks Work › Artifacts (docs/subsystems/artifacts.md):
-its button after Library's and gone with the Library off, a row per
-artifact newest first naming the agent and, with more than one, its
-versions; a click opens the newest, the menu copies its link, opens an
-earlier version from the app's menu (none with one version) and deletes it
-after asking, with no click opening the row twice. None says so, and a
-find field shows from 8. Every language, both engines, a window at 1000
-and 560 and a browser at 420, with no sideways scroll and the API faked.
 
 `artifact-runtime.test.cjs` checks the page runtime (internal/artifact/runtime.js)
 as a page written for claude.ai's meets it: window.claude before the page's

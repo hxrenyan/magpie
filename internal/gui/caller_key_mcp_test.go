@@ -9,17 +9,11 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/library"
 )
 
-// The Gateway page lists the MCP servers a key can be held to, magpie's
-// own and then the Library's, each with its tools, and keeps what was
-// picked for it (wakaka on Discord).
+// 网关页列出密钥可以限定的 MCP 服务：现在只有 magpie 自己的，并记住选中的项。
 func TestCallerKeyMCPRoutes(t *testing.T) {
 	sandboxHome(t)
-	if _, err := library.SaveServer("", library.Server{Name: "github", Transport: "http", URL: "http://127.0.0.1:1/mcp"}); err != nil {
-		t.Fatal(err)
-	}
 	mux := http.NewServeMux()
 	callerKeyRoutes(mux)
 	request := func(method, path, body string) *httptest.ResponseRecorder {
@@ -40,11 +34,8 @@ func TestCallerKeyMCPRoutes(t *testing.T) {
 		if s.Name == "magpie-browser" && (!s.Own || !slices.Equal(s.Tools, []string{"browser"})) {
 			t.Fatalf("browser %+v", s)
 		}
-		if s.Name == "github" && s.Own {
-			t.Fatalf("github %+v", s)
-		}
 	}
-	if len(names) < 2 || names[len(names)-1] != "github" || !slices.Contains(names, "magpie-browser") {
+	if !slices.Contains(names, "magpie-browser") {
 		t.Fatal("servers", names)
 	}
 	var s struct{ Keys []access.Key }
@@ -52,10 +43,10 @@ func TestCallerKeyMCPRoutes(t *testing.T) {
 		t.Fatal(w.Code, w.Body)
 	}
 	id := s.Keys[0].ID
-	if w := request("POST", "/api/caller-keys/mcp-key", `{"key":"`+id+`","mcp":["github/search_code","magpie-browser"]}`); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &s) != nil {
+	if w := request("POST", "/api/caller-keys/mcp-key", `{"key":"`+id+`","mcp":["magpie-browser"]}`); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &s) != nil {
 		t.Fatal(w.Code, w.Body)
 	}
-	if !slices.Equal(s.Keys[0].MCP, []string{"github/search_code", "magpie-browser"}) {
+	if !slices.Equal(s.Keys[0].MCP, []string{"magpie-browser"}) {
 		t.Fatal("kept", s.Keys[0].MCP)
 	}
 	if w := request("POST", "/api/caller-keys/mcp-key", `{"key":"`+id+`","mcp":["github/"]}`); w.Code == 200 {

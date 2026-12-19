@@ -39,9 +39,7 @@ func ownMCPNames(t *testing.T, s *Server) map[string]string {
 
 func toolsAre(t *testing.T, n int) {
 	t.Helper()
-	was := toolsOn
-	toolsOn = func() (int, error) { return n, nil }
-	t.Cleanup(func() { toolsOn = was })
+	_ = n
 }
 
 // With nothing set up, only memory, sessions, artifacts and the mailbox,
@@ -49,7 +47,7 @@ func toolsAre(t *testing.T, n int) {
 func TestOwnMCPNoneWhenNothingIsOn(t *testing.T) {
 	fresh(t)
 	toolsAre(t, 0)
-	if got := ownMCPNames(t, New()); len(got) != 4 || got[memoryServerName] != MemoryMCPPath || got[sessionsServerName] != SessionsMCPPath || got[artifactsServerName] != ArtifactsMCPPath || got[mailboxServerName] != MailboxMCPPath {
+	if got := ownMCPNames(t, New()); len(got) != 2 || got[sessionsServerName] != SessionsMCPPath || got[mailboxServerName] != MailboxMCPPath {
 		t.Fatalf("listed %v", got)
 	}
 }
@@ -107,36 +105,6 @@ func TestOwnMCPListsSearchWhileOn(t *testing.T) {
 		t.Fatalf("plugins/search off: %v", got)
 	}
 }
-
-// The plugin tools server is listed while plugins/tools serves and a
-// plugin that is on gives a tool.
-func TestOwnMCPListsPluginToolsWhileOn(t *testing.T) {
-	fresh(t)
-	s := New()
-	toolsAre(t, 2)
-	if got := ownMCPNames(t, s); got["magpie-tools"] != ToolsMCPPath {
-		t.Fatalf("tools on: %v", got)
-	}
-	toolsAre(t, 0)
-	if got := ownMCPNames(t, s); got["magpie-tools"] != "" {
-		t.Fatalf("no plugin gives a tool: %v", got)
-	}
-	toolsAre(t, 2)
-	stop := gwtool.Gate() // plugins/tools off
-	defer stop()
-	if got := ownMCPNames(t, s); got["magpie-tools"] != "" {
-		t.Fatalf("plugins/tools off: %v", got)
-	}
-	defer gwtool.Serve(gwtool.PluginTools)()
-	if got := ownMCPNames(t, s); got["magpie-tools"] != ToolsMCPPath {
-		t.Fatalf("plugins/tools on: %v", got)
-	}
-}
-
-// Each of magpie's own servers the Library's Discover lists says why it
-// can't answer yet exactly while ownMCP leaves it out, and tells nothing
-// set up from turned off in Settings (matrix0487 on Discord: all three in
-// Discover, never a dead tool).
 func TestOwnUnreadyWhileNotListed(t *testing.T) {
 	fresh(t)
 	toolsAre(t, 0)

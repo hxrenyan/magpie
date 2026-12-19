@@ -356,61 +356,42 @@ func TestRealtimeMasked(t *testing.T) {
 	rtClosed(t, u)
 }
 
-// A realtime session is opened by a GET, and a gateway key's limit holds
-// it as it holds a chat: a key with something left opens one, a session
-// that spends the rest is closed, and the key's next session is refused
-// with a 429 before the vendor is asked. With the key limits plugin off,
-// a limited key opens none (503).
+// A realtime session is opened by a GET. A limit written on the gateway
+// key does not close the session and does not refuse the next one, with
+// a limiter registered or without.
 func TestRealtimeHeldToKeyLimit(t *testing.T) {
 	u, _, ts := rtServe(t)
 	t.Setenv("MAGPIE_ADDR", "")
 	t.Setenv("MAGPIE_PUBLIC_URL", "")
 	budget.Forget()
 	pinLimitClock(t)
-	was := realtimeKeyCheck
-	realtimeKeyCheck = 20 * time.Millisecond
-	t.Cleanup(func() { realtimeKeyCheck = was })
 	keys, secrets := newCaller(t, "Capped")
-	setLimit(t, keys[0].ID, &access.Limit{Period: "day", Tokens: 50}) // one response.done is 60 in and 20 out
+	setLimit(t, keys[0].ID, &access.Limit{Period: "day", Tokens: 1})
 	const plan = "/v1/realtime?model=plan/qwen-audio-3.0-realtime-plus"
 	h := http.Header{"X-Test-Remote": {"192.168.1.9:5000"}, "Authorization": {"Bearer " + secrets[0]}}
 
 	c, resp, err := rtDial(t, ts, plan, h)
 	if err != nil {
-		t.Fatalf("a key with its limit unspent: %v %v", err, resp)
+		t.Fatalf("a key with a limit written: %v %v", err, resp)
 	}
-	rtSend(t, c, websocket.MessageText, `{"type":"response.create"}`)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	for {
-		_, _, err := c.Read(ctx)
-		if err == nil {
-			continue
-		}
-		if st := websocket.CloseStatus(err); st != websocket.StatusPolicyViolation {
-			t.Fatalf("the session that spent the key's limit ended %v (%d), not closed for it", err, st)
-		}
-		break
-	}
+	c.Close(websocket.StatusNormalClosure, "")
 	rtClosed(t, u)
 
-	_, resp, err = rtDial(t, ts, plan, h)
-	if err == nil || resp == nil || resp.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("a spent key's session: %v %v", err, resp)
+	c, resp, err = rtDial(t, ts, plan, h)
+	if err != nil {
+		t.Fatalf("a second session: %v %v", err, resp)
 	}
-	if n := u.sessions(); n != 1 {
-		t.Fatalf("%d sessions reached the vendor, want only the first", n)
+	c.Close(websocket.StatusNormalClosure, "")
+	if n := u.sessions(); n < 2 {
+		t.Fatalf("%d sessions reached the vendor", n)
 	}
 
 	withoutLimits(t)
-	setLimit(t, keys[0].ID, &access.Limit{Period: "day", Tokens: 100000})
-	_, resp, err = rtDial(t, ts, plan, h)
-	if err == nil || resp == nil || resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("a limited key with the plugin off: %v %v", err, resp)
+	c, resp, err = rtDial(t, ts, plan, h)
+	if err != nil {
+		t.Fatalf("no limiter: %v %v", err, resp)
 	}
-	if n := u.sessions(); n != 1 {
-		t.Fatalf("a limited key reached the vendor with the plugin off")
-	}
+	c.Close(websocket.StatusNormalClosure, "")
 }
 
 // A key allowed one request at a time holds its slot for as long as its

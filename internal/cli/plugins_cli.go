@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/agent"
-	"github.com/yetone/magpie/internal/gateway"
-	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/pluginrt"
 	"github.com/yetone/magpie/internal/provider"
@@ -272,16 +270,16 @@ func listPlugins(ctx context.Context, asJSON bool) error {
 		errs[p.Spec] = p.Error
 	}
 	clashes := plugin.Clashes(loaded)
-	mws := middleware.States()
 	var pts []plugin.PluginTools
 	for _, p := range loaded {
 		if len(p.Tools) > 0 {
 			pts = append(pts, plugin.PluginTools{Spec: p.Spec, Tools: p.Tools})
 		}
 	}
-	toolNames := gateway.ToolNames(pts)
+	toolNames := map[string]map[string]string{}
+	_ = pts
 	if asJSON {
-		b, _ := json.MarshalIndent(map[string]any{"plugins": l.Plugins, "loaded": loaded, "providers": ps, "middleware": mws}, "", "  ")
+		b, _ := json.MarshalIndent(map[string]any{"plugins": l.Plugins, "loaded": loaded, "providers": ps}, "", "  ")
 		fmt.Println(string(b))
 		return nil
 	}
@@ -307,14 +305,6 @@ func listPlugins(ctx context.Context, asJSON bool) error {
 		fmt.Printf("%s  %s\n", what, state)
 		if plugin.Gateway(plugin.Target(e.Spec)) != "" {
 			fmt.Println("  " + muted.Render("async gateway hook") + "  onRequest")
-		}
-		// its calls are counted in the gateway's process, not this one
-		if m, ok := mws[e.Spec]; ok && !e.Off {
-			if m.Error != "" {
-				fmt.Printf("  %s  %s\n", muted.Render("gateway middleware"), amber.Render("didn't load: "+m.Error))
-			} else {
-				fmt.Printf("  %s  %s\n", muted.Render("gateway middleware"), mwPoints(m))
-			}
 		}
 		// the tools it gives agents, by their names on the plugin tools
 		// MCP server (the host loads no plugin that is off, so one has
@@ -908,23 +898,6 @@ func askPrompt(q *plugin.Prompt) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(line), nil
-}
-
-// mwPoints is what a gateway module serves, as the Plugins page's mwLine
-// tells it: its hooks, the routings its strategies serve, and whether it
-// has onUsage.
-func mwPoints(m middleware.State) string {
-	var parts []string
-	if len(m.Hooks) > 0 {
-		parts = append(parts, strings.Join(m.Hooks, ", "))
-	}
-	if len(m.Strategies) > 0 {
-		parts = append(parts, "routings "+strings.Join(m.Strategies, ", "))
-	}
-	if m.Usage {
-		parts = append(parts, "onUsage")
-	}
-	return strings.Join(parts, " · ")
 }
 
 // toolsLine is a plugin's tools by their MCP names, sorted.

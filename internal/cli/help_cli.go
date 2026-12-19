@@ -46,14 +46,6 @@ func helpFor(args []string) string {
 			return ruleUsage
 		}
 		return groupUsage
-	case "library", "lib":
-		if len(args) > 1 && (args[1] == "project" || args[1] == "projects") {
-			return "  " + libraryProjectUsage
-		}
-		if len(args) > 1 && (args[1] == "plugin" || args[1] == "plugins") {
-			return "  " + libraryPluginUsage
-		}
-		return "  " + libraryUsage
 	case "plugin", "plugins":
 		return pluginUsage
 	case "provider", "providers":
@@ -95,22 +87,10 @@ func helpFor(args []string) string {
 		return sessionsUsage
 	case "search":
 		return searchUsage
-	case "artifacts", "artifact":
-		return artifactsUsage
 	case "tool", "tools":
 		return toolUsage
 	case "visible":
 		return visibleUsage
-	case "webdav", "dav":
-		return webdavUsage
-	case "s3":
-		return s3Usage
-	case "github":
-		return githubUsage
-	case "azure":
-		return azureUsage
-	case "drive", "gdrive":
-		return driveUsage
 	case "claude-code":
 		return claudeCodeUsage
 	case "settings":

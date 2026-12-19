@@ -77,15 +77,6 @@ func NewTraceReader(since time.Time) *TraceReader {
 	return &TraceReader{Since: since, identities: new(TraceSessionIndex), files: map[string]*traceCursor{}, snapshots: map[string]*traceSnapshot{}}
 }
 
-// TraceAgent lists formats with an interaction and tool-aware trace adapter.
-func TraceAgent(agent string) bool {
-	switch agent {
-	case "codex", "pi", "omp", "claude", "claude-desktop", "opencode", "gemini":
-		return true
-	}
-	return false
-}
-
 // Claude child transcripts are discovered alongside their parent stores.
 func traceLineFiles() []file {
 	// a slice of its own: traceRecentFiles sorts it, and Codex's listing

@@ -1,9 +1,6 @@
 package gateway
 
 import (
-	"context"
-	"time"
-
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -96,11 +93,6 @@ func replyRoom(usual int, effort string) int {
 	return usual + budgetOf(effortOf(effort))
 }
 
-// SideEffort is the level a call magpie makes on its own with model is
-// asked at when want is picked for it: want fitted to the model's own
-// levels, "" when none is picked or its levels aren't known.
-func SideEffort(model, want string) string { return sideEffort(model, want) }
-
 // WithSideEffort is an Anthropic Messages request magpie makes on its own
 // with model (an artifact page's sample) asked to reason at want, fitted
 // to the model's levels, with room above the reply's usual limit to think
@@ -108,28 +100,6 @@ func SideEffort(model, want string) string { return sideEffort(model, want) }
 // try behind it, so the room stays where it was.
 func WithSideEffort(body []byte, model, want string) []byte {
 	return withSideEffort(provider.Anthropic, body, model, sideEffort(model, want), true)
-}
-
-// WithSideEffortIn is a request magpie makes on its own with model, in
-// proto's API (Chat, Responses or Anthropic: AskProtocol), asked to reason
-// at want, fitted to the model's levels as SideEffort fits it, as a
-// group's member fixed at a level is asked (withFixedEffort): none turns
-// thinking off, any other level asks for it. Room above the reply's usual
-// limit to think in (replyRoom) is added only where the thinking budget
-// reaches the model (budgetKept): on Chat and Responses only the level
-// does, and a model that doesn't bound its thinking by it spent the room
-// thinking and still left no answer (glm-5.4, #8874). Nothing picked, or a
-// model whose levels aren't known: the body as it was.
-func WithSideEffortIn(proto provider.Protocol, body []byte, model, want string) []byte {
-	return withSideEffort(proto, body, model, sideEffort(model, want), budgetKept(proto))
-}
-
-// budgetKept is whether a thinking budget asked in proto's API reaches the
-// model: Anthropic's budget_tokens, which AskProtocol asks in only where
-// the provider takes Messages itself or is Gemini's (thinkingConfig), and
-// Gemini's own. Chat and Responses carry a level alone.
-func budgetKept(proto provider.Protocol) bool {
-	return proto == provider.Anthropic || proto == provider.Gemini
 }
 
 // WithSideOff is a request magpie makes on its own with model, in proto's
@@ -250,18 +220,4 @@ func SideOffRefused(status int, body []byte) bool {
 		}
 	}
 	return false
-}
-
-// SideDeadline bounds a call magpie makes on its own through the gateway:
-// the vendor has d from each time the request goes out to it, and the
-// whole of it, with waits for a slot or a rest, three times that
-// (sideDeadline). what names the call in the usage log.
-func SideDeadline(ctx context.Context, what string, d time.Duration) (context.Context, context.CancelFunc) {
-	return sideDeadline(ctx, what, d, 3*d)
-}
-
-// SideTimedOut reports whether ctx was ended by SideDeadline's limit.
-func SideTimedOut(ctx context.Context) bool {
-	_, ok := sideTimeout(ctx)
-	return ok
 }

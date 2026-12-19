@@ -8,31 +8,6 @@ import (
 	"github.com/yetone/magpie/internal/catalog"
 )
 
-// Which of a Remote magpie's cards are shown, and which of several copies
-// of one account's card (X on 0.1.3678: three magpies each other's Remote,
-// A → B → C → A, and A's "only one local model" Remote still told Kiro and
-// Codex, by remote-B/kiro and remote-B/remote-C/remote-A/remote-B/…/kiro,
-// the same account at different hours).
-//
-//   - A card is shown for a Remote only when the Remote is enabled for a
-//     model of the provider the card is of (remoteCardWanted): the
-//     card's id is the provider path of one of those models' ids, or a
-//     parent of it, whole parts only (provider/model, as that remote lists
-//     them; relay/strata enabled does not tell relay/kiro).
-//   - A card whose way names a magpie twice, or this one and another, is
-//     no card (catalog.Loops): it isn't kept (keepRemoteCards) nor told.
-//   - One account's copies are one card, the newest complete reading
-//     (oneCardPerAccount), whatever the way each came by.
-
-// remoteCardWanted says whether a card of provider id (as the remote p
-// tells it: "kiro", "remote-C/kiro") is of a provider p is enabled for.
-// It is unknown, and so wanted, while p's list isn't read, or a model of
-// it is listed with no provider before its name; and all are wanted when p
-// is set to serve no model (Select none), which still reads usage.
-func remoteCardWanted(p Provider) func(id string) bool {
-	return remoteCardScope(p).wanted
-}
-
 // cardScope is which of a Remote magpie's cards are shown here (wanted),
 // and the ids there of the routing groups it is enabled for whose
 // members' providers it didn't tell (untold).

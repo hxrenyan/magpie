@@ -42,13 +42,6 @@ func WithHubAsk(ctx context.Context, a HubAsk) context.Context {
 	return context.WithValue(ctx, hubAskKey{}, a)
 }
 
-// HubAskOf is how the agent of the call ctx is of is asked; nil when it
-// can't be.
-func HubAskOf(ctx context.Context) HubAsk {
-	a, _ := ctx.Value(hubAskKey{}).(HubAsk)
-	return a
-}
-
 // HubAsked are the methods a server's request is asked on to the agent.
 var HubAsked = []string{"elicitation/create"}
 

@@ -2,8 +2,7 @@ package tui
 
 // The pages beside the agents: providers (keys, models, balances) and
 // usage — what the app's Providers and Usage views do, in the terminal.
-// Routing is in routing.go, sessions in sessions.go, the library in
-// library.go.
+// Routing is in routing.go, sessions in sessions.go.
 
 import (
 	"cmp"
@@ -23,7 +22,6 @@ import (
 
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/fx"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/usage"
@@ -37,10 +35,9 @@ const (
 	pageGroups
 	pageUsage
 	pageSessions
-	pageLibrary
 )
 
-var pageNames = []string{"agents", "providers", "routing", "usage", "sessions", "library"}
+var pageNames = []string{"agents", "providers", "routing", "usage", "sessions"}
 
 // ask is a line to type: a key, a family, a group's name.
 type ask struct {
@@ -986,18 +983,6 @@ func addCmd(p provider.Provider) tea.Cmd {
 		}
 		if err != nil {
 			return flashMsg{text: text + " · " + fetchNote(err)}
-		}
-		if saved.IsRemoteMagpie() {
-			// the user's own hub: its MCP servers, skills and prompts
-			// come with it, as in the app (library.AddedRemote,
-			// starballl on X)
-			if _, shared := library.AddedRemote(ctx, id, true, true); shared {
-				go func() {
-					ctx, cancel := context.WithTimeout(context.Background(), 2*provider.RemoteLibraryWait)
-					defer cancel()
-					_, _ = library.UseRemoteLibrary(ctx, id)
-				}()
-			}
 		}
 		return flashMsg{text: text + " · " + modelsNote(id, len(ms)), ok: len(ms) > 0}
 	}

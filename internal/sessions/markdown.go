@@ -54,18 +54,8 @@ func WriteMarkdownKept(w io.Writer, s Session, name string, keep Kept) error {
 	})
 }
 
-// WriteGatewayMarkdown writes a session magpie's gateway recorded (t, from
-// GatewayTranscript) as WriteMarkdown writes one read from the agent's own
-// file: for a session whose agent ran on another machine, as one that
-// reaches this magpie through a remote magpie does (akic404 on Discord),
-// there is no file here, only what the gateway kept. It says so, and says
-// when older turns or the end of a long part weren't kept.
-func WriteGatewayMarkdown(w io.Writer, s Session, name string, t Transcript) error {
-	return WriteGatewayMarkdownKept(w, s, name, t, KeepAll)
-}
-
-// WriteGatewayMarkdownKept is WriteGatewayMarkdown keeping only what keep
-// keeps.
+// WriteGatewayMarkdownKept writes a gateway transcript, keeping only what
+// keep keeps.
 func WriteGatewayMarkdownKept(w io.Writer, s Session, name string, t Transcript, keep Kept) error {
 	return writeMarkdown(w, s, name, "Recorded by", "magpie's gateway", t.Cut, keep, func(each func(Part) bool) error {
 		for _, p := range t.Parts {

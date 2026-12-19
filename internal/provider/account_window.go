@@ -34,14 +34,6 @@ func AccountWindow(account, name string, now time.Time) (start, reset time.Time,
 
 var accountWindowVia = accountWindow
 
-// AccountWindowVia has AccountWindow answer with f until restore is
-// called: a test's accounts and windows, with no reading and no vendor.
-func AccountWindowVia(f func(account, name string, now time.Time) (start, reset time.Time, known bool)) (restore func()) {
-	was := accountWindowVia
-	accountWindowVia = f
-	return func() { accountWindowVia = was }
-}
-
 func accountWindow(account, name string, now time.Time) (start, reset time.Time, known bool) {
 	pid, user, ok := strings.Cut(account, "/")
 	if !ok || pid == "" || user == "" || strings.TrimSpace(name) == "" {
@@ -99,14 +91,6 @@ func AccountWindowUsed(account, name string, stop float64, now time.Time) (used 
 }
 
 var accountWindowUsedVia = accountWindowUsed
-
-// AccountWindowUsedVia has AccountWindowUsed answer with f until restore
-// is called: a test's shares, with no reading and no vendor.
-func AccountWindowUsedVia(f func(account, name string, stop float64, now time.Time) (used float64, reset time.Time, known bool)) (restore func()) {
-	was := accountWindowUsedVia
-	accountWindowUsedVia = f
-	return func() { accountWindowUsedVia = was }
-}
 
 func accountWindowUsed(account, name string, stop float64, now time.Time) (used float64, reset time.Time, known bool) {
 	pid, user, ok := strings.Cut(account, "/")

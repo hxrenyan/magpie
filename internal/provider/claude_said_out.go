@@ -64,9 +64,6 @@ func claudeModelFamily(model string) string {
 	return ""
 }
 
-// ClaudeModelFamily is claudeModelFamily, for the gateway.
-func ClaudeModelFamily(model string) string { return claudeModelFamily(model) }
-
 // claudeFamilyLimitSaid is Claude Code naming one family's limit: "You've
 // hit your Fable limit · resets …", "… Opus limit", "You've reached your
 // Fable limit for this week".

@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/yetone/magpie/internal/library"
 )
 
 // A profile's details are its fields by agent, in the order magpie lists the
@@ -32,13 +30,6 @@ func TestDetails(t *testing.T) {
 			"gone.apiKey":   "plain-looking",
 			"codex.extra":   "sk-live-abcdef",
 			"claude.custom": strings.Repeat("a1B2", 10),
-		},
-		Library: &library.Setup{
-			MCP:    map[string][]string{"github": {"claude", "codex"}, "off": {}},
-			Skills: map[string][]string{"review": {"claude"}},
-			Instructions: library.SetupInstructions{
-				Shared: "be brief", Agents: []string{"codex"},
-			},
 		},
 	}
 	gs := Details(p)
@@ -99,15 +90,15 @@ func TestDetails(t *testing.T) {
 		}
 	}
 
-	if !slices.Equal(claude.Servers, []string{"github"}) || !slices.Equal(claude.Skills, []string{"review"}) || claude.Instructions {
-		t.Errorf("claude's library %+v", claude)
+	if len(claude.Servers) != 0 || len(claude.Skills) != 0 || claude.Instructions {
+		t.Errorf("claude still carries a library %+v", claude)
 	}
-	if !slices.Equal(codex.Servers, []string{"github"}) || len(codex.Skills) != 0 || !codex.Instructions {
-		t.Errorf("codex's library %+v", codex)
+	if len(codex.Servers) != 0 || len(codex.Skills) != 0 || codex.Instructions {
+		t.Errorf("codex still carries a library %+v", codex)
 	}
 
 	b, _ := json.Marshal(gs)
-	for _, s := range []string{"sk-live", "a1B2a1B2", "plain-looking", "be brief"} {
+	for _, s := range []string{"sk-live", "a1B2a1B2", "plain-looking"} {
 		if strings.Contains(string(b), s) {
 			t.Errorf("details carry %q: %s", s, b)
 		}

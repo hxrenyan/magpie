@@ -112,14 +112,14 @@ func TestRotatedOwnValueKeepsTheKeysLimit(t *testing.T) {
 	if code := call("127.0.0.1:4000", own); code != 200 {
 		t.Fatal("from this computer", code)
 	}
-	// 700 tokens, 350 a call: the third is refused, from either computer
-	if code := call("192.0.2.7:4000", own); code != http.StatusTooManyRequests {
-		t.Fatal("past its limit from another computer", code)
+	// the written limit does not refuse the later calls
+	if code := call("192.0.2.7:4000", own); code != 200 {
+		t.Fatal("past its written limit from another computer", code)
 	}
-	if code := call("127.0.0.1:4000", own); code != http.StatusTooManyRequests {
-		t.Fatal("past its limit from this computer", code)
+	if code := call("127.0.0.1:4000", own); code != 200 {
+		t.Fatal("past its written limit from this computer", code)
 	}
-	if calls.Load() != 2 {
+	if calls.Load() != 4 {
 		t.Fatal("calls reached the provider:", calls.Load())
 	}
 	for _, rec := range usage.Load(time.Time{}) {

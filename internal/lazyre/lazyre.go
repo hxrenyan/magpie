@@ -62,19 +62,14 @@ func (r *RE) Regexp() *regexp.Regexp {
 	return r.re
 }
 
-func (r *RE) String() string                   { return r.src }
-func (r *RE) MatchString(s string) bool        { return r.Regexp().MatchString(s) }
-func (r *RE) Match(b []byte) bool              { return r.Regexp().Match(b) }
-func (r *RE) NumSubexp() int                   { return r.Regexp().NumSubexp() }
-func (r *RE) SubexpNames() []string            { return r.Regexp().SubexpNames() }
-func (r *RE) SubexpIndex(name string) int      { return r.Regexp().SubexpIndex(name) }
-func (r *RE) LiteralPrefix() (string, bool)    { return r.Regexp().LiteralPrefix() }
-func (r *RE) Find(b []byte) []byte             { return r.Regexp().Find(b) }
-func (r *RE) FindIndex(b []byte) []int         { return r.Regexp().FindIndex(b) }
-func (r *RE) FindSubmatch(b []byte) [][]byte   { return r.Regexp().FindSubmatch(b) }
-func (r *RE) FindSubmatchIndex(b []byte) []int { return r.Regexp().FindSubmatchIndex(b) }
-func (r *RE) FindString(s string) string       { return r.Regexp().FindString(s) }
-func (r *RE) FindStringIndex(s string) []int   { return r.Regexp().FindStringIndex(s) }
+func (r *RE) MatchString(s string) bool { return r.Regexp().MatchString(s) }
+func (r *RE) Match(b []byte) bool       { return r.Regexp().Match(b) }
+
+func (r *RE) FindIndex(b []byte) []int       { return r.Regexp().FindIndex(b) }
+func (r *RE) FindSubmatch(b []byte) [][]byte { return r.Regexp().FindSubmatch(b) }
+
+func (r *RE) FindString(s string) string     { return r.Regexp().FindString(s) }
+func (r *RE) FindStringIndex(s string) []int { return r.Regexp().FindStringIndex(s) }
 func (r *RE) FindStringSubmatch(s string) []string {
 	return r.Regexp().FindStringSubmatch(s)
 }
@@ -100,9 +95,7 @@ func (r *RE) FindAllStringSubmatchIndex(s string, n int) [][]int {
 	return r.Regexp().FindAllStringSubmatchIndex(s, n)
 }
 func (r *RE) ReplaceAll(src, repl []byte) []byte { return r.Regexp().ReplaceAll(src, repl) }
-func (r *RE) ReplaceAllLiteral(src, repl []byte) []byte {
-	return r.Regexp().ReplaceAllLiteral(src, repl)
-}
+
 func (r *RE) ReplaceAllFunc(src []byte, f func([]byte) []byte) []byte {
 	return r.Regexp().ReplaceAllFunc(src, f)
 }
@@ -116,9 +109,3 @@ func (r *RE) ReplaceAllStringFunc(src string, f func(string) string) string {
 	return r.Regexp().ReplaceAllStringFunc(src, f)
 }
 func (r *RE) Split(s string, n int) []string { return r.Regexp().Split(s, n) }
-func (r *RE) Expand(dst, template, src []byte, match []int) []byte {
-	return r.Regexp().Expand(dst, template, src, match)
-}
-func (r *RE) ExpandString(dst []byte, template string, src string, match []int) []byte {
-	return r.Regexp().ExpandString(dst, template, src, match)
-}

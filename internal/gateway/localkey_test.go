@@ -69,8 +69,6 @@ func TestKeyHereAskedOnEveryRoute(t *testing.T) {
 		{"GET", "/v1/magpie/usage"},
 		{"POST", HubMCPPath + "claude"},
 		{"POST", HubMCPAll},
-		{"POST", ToolsMCPPath},
-		{"POST", ToolsMCPOne + "fingerprint"},
 		{"POST", "/mcp/github"},
 		{"POST", CodexPath + "/responses"},
 		{"GET", GoroutinesPath},

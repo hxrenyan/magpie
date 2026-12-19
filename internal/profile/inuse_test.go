@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/agent"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/provider"
 )
 
@@ -105,37 +104,6 @@ func TestProfileInUse(t *testing.T) {
 	must[Applied](t)(Apply(ps["工作"]))
 	if got := inUse(t); !same(got, []string{"工作"}) {
 		t.Fatalf("applied 工作 again: in use %v", got)
-	}
-
-	// the library's setup is part of it: instructions changed since, 带库
-	// isn't in use; applied, it is
-	shared := "Use tabs."
-	must[*library.Result](t)(library.SaveInstructions(library.InstructionsChange{Shared: &shared, Agents: []string{"codex"}}))
-	must[*library.Result](t)(library.SaveServer("", library.Server{Name: "fs", Transport: "stdio", Command: "npx", Agents: []string{"codex"}}))
-	if err := Save("带库", must[Profile](t)(Snapshot())); err != nil {
-		t.Fatal(err)
-	}
-	if got := inUse(t); !same(got, []string{"带库"}) {
-		// 工作 has no library setup, so it is in use with any library
-		if !same(got, []string{"工作", "带库"}) {
-			t.Fatalf("saved 带库: in use %v", got)
-		}
-	}
-	other := "Use spaces."
-	must[*library.Result](t)(library.SaveInstructions(library.InstructionsChange{Shared: &other, Agents: []string{"codex"}}))
-	for _, n := range inUse(t) {
-		if n == "带库" {
-			t.Fatal("instructions changed: 带库 still in use")
-		}
-	}
-	must[*library.Result](t)(library.ServerAgents("fs", nil))
-	must[Applied](t)(Apply(must[map[string]Profile](t)(Load())["带库"]))
-	found := false
-	for _, n := range inUse(t) {
-		found = found || n == "带库"
-	}
-	if !found {
-		t.Fatalf("applied 带库: in use %v", inUse(t))
 	}
 
 	// one synced from a computer whose agents aren't here does nothing

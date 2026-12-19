@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/budget"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -695,11 +693,6 @@ func (t *chatTurn) read(c chatPageCall) map[string]any {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return failed("read_url reads only http:// and https:// URLs, not " + raw)
 	}
-	release, refused := budget.Reserve(access.Caller(t.r.Context()), int64(len(raw)), "", limitClock())
-	if refused != nil {
-		return failed(refused.Error())
-	}
-	defer release()
 	title, text, final, err := t.s.readPage(netproxy.With(t.r.Context(), ""), u)
 	if err != nil {
 		return failed("couldn't read " + u.Redacted() + ": " + err.Error())

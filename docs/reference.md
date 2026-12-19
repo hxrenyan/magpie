@@ -3176,9 +3176,7 @@ agent that reaches no server over HTTP (Claude Desktop), or has an entry
 called `magpie` of its own, keeps each server's own entry, and the page
 says so. An agent in WSL or on another computer is given the address it
 reaches magpie at, with its key. Turning the switch off gives every agent
-each server's own entry again. It is guarded as the gateway is: a local
-request, or one with a gateway key, and no other web page
-([MCP router](subsystems/mcp-router.md)).
+each server's own entry again.
 
 `/v1/magpie/native/<provider>/<path>` reaches a provider's own API
 through magpie, for what the OpenAI shape doesn't carry. `<provider>` is

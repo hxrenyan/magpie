@@ -177,9 +177,7 @@ func TestKeysEndpointWhoMayIssue(t *testing.T) {
 	}
 }
 
-// What an issued key spends counts against its issuer's limit: a hundred
-// sandboxes each with a key of its own can't spend more than the one key
-// they were issued under may.
+// An issued key is not stopped by a limit written on its issuer.
 func TestIssuedKeysSpendTheirIssuersLimit(t *testing.T) {
 	fresh(t)
 	t.Setenv("MAGPIE_ADDR", "")
@@ -200,19 +198,19 @@ func TestIssuedKeysSpendTheirIssuersLimit(t *testing.T) {
 		}
 	}
 	for name, k := range map[string]string{"a": a.Key, "b": b.Key, "the issuer": secrets[0]} {
-		if w := keysCall(h, "POST", "/v1/chat/completions", fromThere, k, chatReq); w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "Orchestrator") {
-			t.Errorf("%s past the issuer's limit: %d %.200s", name, w.Code, w.Body.String())
+		if w := keysCall(h, "POST", "/v1/chat/completions", fromThere, k, chatReq); w.Code != 200 {
+			t.Errorf("%s with the issuer's limit written: %d %.200s", name, w.Code, w.Body.String())
 		}
 	}
-	if calls.Load() != 2 {
-		t.Fatal("calls past the issuer's limit reached the provider:", calls.Load())
+	if calls.Load() != 5 {
+		t.Fatal("calls reached the provider:", calls.Load())
 	}
 	w := keysCall(h, "GET", "/v1/magpie/limit", fromThere, a.Key, "")
 	var lim struct {
 		Expires      time.Time
 		IssuerLimits []budget.Status
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &lim) != nil || lim.Expires.IsZero() || len(lim.IssuerLimits) != 1 || lim.IssuerLimits[0].Calls != 2 {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &lim) != nil || lim.Expires.IsZero() || len(lim.IssuerLimits) != 1 || lim.IssuerLimits[0].Calls != 0 || lim.IssuerLimits[0].Spent {
 		t.Fatal("limit:", w.Code, w.Body.String())
 	}
 }

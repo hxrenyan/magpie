@@ -2990,7 +2990,7 @@ skill's SKILL.md as a text block after the Skill call's result, starting
 agent notice (#5403), so the run's model got "Launching skill: …" and
 nothing it said. `withSkillBodies` appends each such body to the result
 of its Skill call (the first that has none yet), or to the result before
-it, and the [skill router](skill-router.md)'s entry and every skill
+it, and the skill router's entry and every skill
 reach the run whole. `TestSkillBodyRealClaudeCode` holds a real Claude
 Code request.
 

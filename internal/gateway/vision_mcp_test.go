@@ -170,7 +170,7 @@ func TestVisionMCPGuarded(t *testing.T) {
 	}
 }
 
-// A gateway key past its limit looks at no more images through the server.
+// A gateway key with a limit written down still looks at images.
 func TestVisionMCPHeldToKeyLimit(t *testing.T) {
 	s, u := eyed(t)
 	budget.Forget()
@@ -193,26 +193,26 @@ func TestVisionMCPHeldToKeyLimit(t *testing.T) {
 		t.Fatal(calls.Load())
 	}
 	m := readMCP(t, visionPost(h, "127.0.0.1:5000", analyzeCall("data:image/png;base64,aGVsbG8=", ""), "Authorization", "Bearer "+secrets[0]))
-	if !m.Result.IsError || !strings.Contains(m.Result.Content[0].Text, `"Capped"`) {
-		t.Fatalf("a spent key: %+v", m)
+	if m.Result.IsError {
+		t.Fatalf("a limited key: %+v", m)
 	}
-	if n := len(u.sent("eye")); n != 0 {
-		t.Fatalf("a spent key's image was looked at %d times", n)
+	if n := len(u.sent("eye")); n == 0 {
+		t.Fatal("a limited key's image was not looked at")
 	}
 	// without a key, from this computer, it looks
 	if m := readMCP(t, visionPost(h, "127.0.0.1:5000", analyzeCall("data:image/png;base64,aGVsbG8=", ""))); m.Result.IsError {
 		t.Fatalf("keyless: %+v", m)
 	}
-	// plugins/budget off: a key held to a limit looks at nothing, however
-	// much it has left
+	// no limiter registered: a key with a limit written down still looks.
+	// a different image, because the one above is already described
 	withoutLimits(t)
-	setLimit(t, keys[0].ID, &access.Limit{Period: "day", Tokens: 100000})
+	setLimit(t, keys[0].ID, &access.Limit{Period: "day", Tokens: 1})
 	looked := len(u.sent("eye"))
-	m = readMCP(t, visionPost(h, "127.0.0.1:5000", analyzeCall("data:image/png;base64,aGVsbG8=", ""), "Authorization", "Bearer "+secrets[0]))
-	if !m.Result.IsError || !strings.Contains(m.Result.Content[0].Text, "Key limits built-in") {
-		t.Fatalf("off: %+v", m)
+	m = readMCP(t, visionPost(h, "127.0.0.1:5000", analyzeCall("data:image/png;base64,d29ybGQ=", ""), "Authorization", "Bearer "+secrets[0]))
+	if m.Result.IsError {
+		t.Fatalf("no limiter: %+v", m)
 	}
-	if n := len(u.sent("eye")); n != looked {
-		t.Fatalf("off: a limited key's image was looked at")
+	if n := len(u.sent("eye")); n == looked {
+		t.Fatal("no limiter: a limited key's image was not looked at")
 	}
 }

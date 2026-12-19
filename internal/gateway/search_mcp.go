@@ -40,12 +40,9 @@ var OwnMCPServers = []struct{ Name, Path string }{
 	{"image", ImageMCPPath},
 	{"vision", VisionMCPPath},
 	{"web-search", SearchMCPPath},
-	{"memory", MemoryMCPPath},
 	{"sessions", SessionsMCPPath},
 	{"settings", SettingsMCPPath},
 	{"mailbox", MailboxMCPPath},
-	{"artifacts", ArtifactsMCPPath},
-	{"tools", ToolsMCPPath},
 }
 
 // searchMCPVersions are the MCP versions the server speaks, newest first:

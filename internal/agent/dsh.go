@@ -379,10 +379,6 @@ func dshListFor(path string) string {
 	return id
 }
 
-// DshAppHome is whether dir is the home of an app that runs a dsh of its
-// own there (DS Bot's): that home is the app's, not dsh's (#5624).
-func DshAppHome(dir string) bool { return genBase(dshListFor(dir)) != "dsh" }
-
 // dshProfiles are the profiles' patch lists (dsh 0.1.5 on), web's first.
 func dshProfiles(dir string) []string {
 	files, _ := filepath.Glob(filepath.Join(dir, "profiles", "*", "cordis.patch.yml"))
@@ -455,16 +451,6 @@ func dshBeforeProfiles(dir, version string, cold bool) bool {
 	_, items, err := dshRead(filepath.Join(dir, "config.yaml"))
 	return err == nil && slices.ContainsFunc(items, func(it dshItem) bool { return !it.magpie })
 }
-
-// dshMakeDesktop makes the desktop app's patch list, as dsh's template,
-// for an app installed and never opened (#2279, liangjinyuan-sihan): with
-// no profile at all magpie had nowhere to write, and DeepSeek Harness
-// Desktop has no ~/.dsh until its first start. The app's initProfile
-// writes each of a profile's files only where it is missing ("Existing
-// files are never touched"), so on its first start it adds its
-// package.json and pnpm-workspace.yaml beside this one and keeps
-// magpie's entries. The folder is owner-only, as the app makes it.
-func dshMakeDesktop(dir string) error { return dshMakeProfile(dshDesktopFile(dir)) }
 
 // dshMakeProfile makes the patch list f of a profile dsh hasn't made yet, as
 // dsh's template; dsh's initProfile adds the profile's other files beside

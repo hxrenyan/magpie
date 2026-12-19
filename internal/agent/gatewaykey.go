@@ -41,10 +41,6 @@ func keyAt(gw string) string {
 	return gateway.OwnKey()
 }
 
-// KeyAt is keyAt, for what else magpie gives an agent that reaches the
-// gateway at gw (the library's MCP servers relayed through it).
-func KeyAt(gw string) string { return keyAt(gw) }
-
 // ClientKeyAt is the key a command run on this computer (magpie mcp's
 // bridges and image server, magpie tool) sends the gateway at base, which
 // MAGPIE_GATEWAY may name. It is keyAt's only where base is this

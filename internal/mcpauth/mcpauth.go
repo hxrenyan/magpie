@@ -442,16 +442,6 @@ func SignOut(name string) error {
 	return err
 }
 
-// Forget forgets the sign-in to a server the library no longer has, which
-// gives it to no agent: there is nothing to tell.
-func Forget(name string) error {
-	return update(func(m map[string]*Record) bool {
-		_, had := m[name]
-		delete(m, name)
-		return had
-	})
-}
-
 // Account is one of a server's sign-ins, as the page lists it.
 type Account struct {
 	ID     string `json:"id"`

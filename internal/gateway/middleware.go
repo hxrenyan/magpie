@@ -9,7 +9,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/gwmw"
-	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/usage"
@@ -164,7 +163,7 @@ func ownAsk(ctx context.Context) context.Context {
 
 // middlewareWanted: plugins.json has a JS middleware on, so plugins/middleware
 // is in use.
-func middlewareWanted() bool { return middleware.On() > 0 }
+func middlewareWanted() bool { return false }
 
 // gatewayHooks runs the asynchronous request hooks (OpenCode plugins'
 // gateway entries, in the plugin host) on an agent's request: the body they

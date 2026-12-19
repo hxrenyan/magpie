@@ -11,7 +11,7 @@ import (
 // What the user does with magpie (the onboarding sheet, usefor.js):
 // each pick adds the sidebar pages it needs, and the pages no pick needs
 // wait under the sidebar's More. Agents, Providers, Plugins and Settings
-// always show. A pick changes which pages show and nothing else: the
+// always show. Plugins is not a page. A pick changes which pages show and nothing else: the
 // built-ins' switches (plugins.yml) are never touched. A page whose
 // built-in is in use (pluginrt's InUse) when the user picks goes where the
 // picks say: leaving it out is the user's call, and it is a click away
@@ -20,10 +20,10 @@ import (
 // useForGoals are the picks, by id, and the pages each adds; "sub" (a
 // subscription already paid for) adds none, only a step to Get started
 var useForGoals = map[string][]string{
-	"own":   {"sessions", "library", "artifacts"},
+	"own":   {"sessions"},
 	"sub":   nil,
 	"pool":  {"usage"},
-	"route": {"routing", "groups"},
+	"route": {"routing"},
 	"usage": {"usage"},
 	"mask":  {"masking"},
 	"share": {"gateway"},
@@ -33,19 +33,15 @@ var useForGoals = map[string][]string{
 const useForAll = "all"
 
 // useForPages are the pages a pick can leave out, in the sidebar's order
-var useForPages = []string{"sessions", "library", "artifacts", "routing", "groups", "gateway", "usage", "masking"}
+var useForPages = []string{"sessions", "routing", "gateway", "usage", "masking"}
 
 // useForKeeps are the pages a built-in in use keeps in the sidebar, by
 // the built-in's id: what the user made with it is seen and changed there
 var useForKeeps = map[string][]string{
-	"library":  {"library", "artifacts"},
 	"sessions": {"sessions"},
-	"routing":  {"routing", "groups"},
-	"groups":   {"routing", "groups"},
+	"routing":  {"routing"},
 	"gateway":  {"gateway"},
 	"redact":   {"masking"},
-	"warmups":  {"usage"},
-	"rotation": {"usage"},
 }
 
 // useForHidden says which pages the sidebar leaves out, and back, the

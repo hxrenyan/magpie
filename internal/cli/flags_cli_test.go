@@ -164,8 +164,6 @@ func TestKnownFlagNeverSavedAsValue(t *testing.T) {
 			return gatewayKeysTo(io.Discard, args[1:])
 		case "group":
 			return groupCmd(args)
-		case "library":
-			return libraryCmd(args)
 		case "search":
 			return searchCmd(args[1:])
 		case "settings":
@@ -191,7 +189,6 @@ func TestKnownFlagNeverSavedAsValue(t *testing.T) {
 		{"gateway-key", "add", "work", "--key", "--json"},
 		{"gateway-key", "groups", "add", "--json", "fake/a"},
 		{"group", "add", "--json", "models=fake/m1"},
-		{"library", "mcp", "add", "--json", "npx", "server"},
 		{"search", "add", "tavily", "--json"},
 		{"settings", "set", "lang", "--json"},
 		{"model", "name", "fake/m1", "--json"},

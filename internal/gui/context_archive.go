@@ -20,7 +20,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/davsync"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
 )
@@ -144,8 +143,8 @@ func openArchiveName(ctx context.Context, name string) (io.ReadCloser, int64, er
 		return nil, 0, errNotArchived
 	}
 	body, size, err := b.Open(ctx, name)
-	if errors.Is(err, davsync.ErrNoObject) {
-		return nil, 0, errNotArchived
+	if err != nil {
+		return nil, 0, err
 	}
 	return body, size, err
 }

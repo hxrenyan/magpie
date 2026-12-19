@@ -18,18 +18,14 @@ import (
 	"github.com/yetone/magpie/internal/androiddns"
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/applog"
-	"github.com/yetone/magpie/internal/backup"
 	"github.com/yetone/magpie/internal/browsermcp"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/ccswitchlink"
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/claudetui"
 	"github.com/yetone/magpie/internal/codexrelay"
-	"github.com/yetone/magpie/internal/davsync"
-	"github.com/yetone/magpie/internal/fasttools"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/imagemcp"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/notices"
 	"github.com/yetone/magpie/internal/plugin"
@@ -53,12 +49,9 @@ import (
 // (-ldflags "-X main.version=…") and handed over by Main.
 var version = "dev"
 
-// mainUsage is usage as this build has it: magpie drive's line only in a
-// build with a Google client (davsync.GDriveAvailable).
+// mainUsage is the command list. Sync and backup, including magpie drive,
+// are not part of this build.
 func mainUsage() string {
-	if davsync.GDriveAvailable() {
-		return usage
-	}
 	var keep []string
 	for _, l := range strings.SplitAfter(usage, "\n") {
 		if !strings.HasPrefix(l, "  magpie drive ") {
@@ -100,23 +93,9 @@ const usage = `magpie — one place to pick every agent's model
   magpie rename <old> <new>       rename a profile
   magpie rm <name>                delete a profile
 
-  magpie backup [--no-keys] [--no-library] [file]    providers, keys, settings, profiles, agent models, the library and the usage history in one file, sealed with a passphrase
-  magpie restore [--no-agents] [--no-library] <file> put a backup in on this machine; its usage history is merged with the one here
-                                                     --no-usage on either: the usage history left out
-                                                     --sign-ins on backup: the subscriptions' and plugins' sign-ins too, sealed (off unless given); --no-sign-ins on restore leaves them out
-                                                     --move-sign-ins on backup: the sign-ins that work on one computer at a time move into the file too; this computer stops using them
-                                                     --agent-settings on backup: Claude Code's, Codex's and Pi's own settings, without magpie's keys or any secret (off unless given); --no-agent-settings on restore leaves them out
   magpie uninstall [--yes]                           disconnect every agent, putting back what each had, then remove magpie's service and files
                                                      --keep-data: all but deleting magpie's settings, providers and usage
   magpie data [move <folder>|move --home]            where magpie keeps its files and cache, and moving them to another disk (a link is left where they were)
-  magpie webdav [on <address>|set k=v…|now|off]      the same, kept the same on every computer through a WebDAV folder (magpie webdav help)
-  magpie s3 [on s3://<bucket>[/<prefix>]|set k=v…|now|off]   the same through an S3-compatible bucket: AWS, R2, B2, MinIO… (magpie s3 help)
-  magpie github [on github://<owner>/<repo>[/<folder>]|set k=v…|now|off]   the same in an encrypted GitHub repository (magpie github help)
-  magpie azure [on https://<account>.blob.core.windows.net/<container>|set k=v…|now|off]   the same in an Azure Blob Storage container (magpie azure help)
-  magpie drive [on [folder=…]|set k=v…|now|off]      the same in Google Drive, signed in with Google (magpie drive help)
-
-  magpie library [sync|instructions|mcp|skill]   the instructions, MCP servers and skills written into every agent (magpie library help)
-  magpie artifacts [open <id>|delete <id>] [--json]   the pages agents published through Magpie Artifacts, as Work › Artifacts lists them
 
   magpie providers                list your providers: host, key, models, who uses them
   magpie presets                  the vendors magpie knows: add one with just a key
@@ -599,8 +578,6 @@ func run(args []string) error {
 				return browsermcp.RunMailbox(args[2:])
 			}
 			return imagemcp.Run(args[1:])
-		case "fast-tools": // what Antigravity's fast-tools plugin starts: its MCP server and SessionStart hook
-			return fasttools.Run(args[1:])
 		case "claude-mcp-helper": // internal: stdio MCP subprocess spawned by Claude Code
 			return tuitools.RunMCP(args[1:])
 		case claudetui.Command: // internal: Claude Code's interactive mode for the bridge
@@ -683,10 +660,6 @@ func run(args []string) error {
 	// written again when the backend's list changes
 	agent.CodexDesktopList = gateway.CodexDesktopCatalog
 	gateway.CodexDesktopChanged = agent.SyncCatalogSoon
-	// the setup kept the same on every computer, by whichever serves
-	gateway.WhileServing = append(gateway.WhileServing, davsync.Run)
-	// and the setup backed up into a folder here by itself (jwaitq)
-	gateway.WhileServing = append(gateway.WhileServing, backup.RunAuto)
 	// and dsh's patch lists, which dsh reads live: a route left behind by
 	// something else writing the file fails every session there until
 	// magpie writes its own list again
@@ -716,16 +689,6 @@ func run(args []string) error {
 	// server's, a container's), at Claude Code's newest release: its runs
 	// turn its own updater off
 	gateway.WhileServing = append(gateway.WhileServing, claudecode.KeepCurrent)
-	// and the library's skills from GitHub and git repositories, fetched
-	// again by themselves when that is switched on (0xYaCo on X)
-	gateway.WhileServing = append(gateway.WhileServing, library.KeepSkillsCurrent)
-	// and the request archive, when it is on, goes to the bucket sync is to
-	gateway.ArchiveBucket = func() (gateway.Putter, bool) {
-		if b, ok := davsync.SyncBucket(); ok {
-			return b, true
-		}
-		return nil, false
-	}
 	// and kept there under its size, a bucket grown before that brought
 	// under it once the gateway starts
 	gateway.WhileServing = append(gateway.WhileServing, gateway.KeepBucketArchiveBounded)
@@ -838,20 +801,12 @@ func run(args []string) error {
 		return usageCmd(args)
 	case "sessions":
 		return sessionsCmd(args)
-	case "artifacts", "artifact":
-		return artifactsCmd(args)
 	case "quota", "quotas":
 		return quotaCmd(args)
 	case "status":
 		return statusCmd(args[1:])
 	case "update":
 		return updateCmd(args)
-	case "library", "lib":
-		return libraryCmd(args)
-	case "backup":
-		return backupCmd(args[1:])
-	case "restore":
-		return restoreCmd(args[1:])
 	case "uninstall":
 		// Windows' Installed apps: the app's window asks (shortcut.UninstallArgs)
 		if hasGUI && slices.Equal(args, shortcut.UninstallArgs) {
@@ -859,18 +814,8 @@ func run(args []string) error {
 			return runUninstallWindow()
 		}
 		return uninstallCmd(args[1:])
-	case "webdav", "dav":
-		return webdavCmd(args[1:])
 	case "plugin", "plugins":
 		return pluginCmd(args)
-	case "s3":
-		return s3Cmd(args[1:])
-	case "github":
-		return githubCmd(args[1:])
-	case "azure":
-		return azureCmd(args[1:])
-	case "drive", "gdrive":
-		return driveCmd(args[1:])
 	case "claude-code":
 		return claudeCodeCmd(args[1:])
 	case "settings":
@@ -1292,9 +1237,6 @@ func profiles(args []string) error {
 			return err
 		}
 		fmt.Println(green.Render("✓"), "saved profile", bold.Render(args[1]))
-		if p.Library != nil {
-			fmt.Println(" ", muted.Render("with the "+p.Library.Summary()))
-		}
 		return nil
 	case "use":
 		if len(args) < 2 {

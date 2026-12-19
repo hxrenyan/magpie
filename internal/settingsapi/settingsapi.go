@@ -648,9 +648,10 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	if v := strings.TrimSpace(in.VideoGen); v != "" && v != cur.VideoGen && gateway.VideomakerMissingOf(v) != "" {
 		return in, fmt.Errorf("no model %s to make videos", v)
 	}
-	// the searchers after the one named, set in their own row: a save
-	// that doesn't send them (prefsKeep has none) keeps them, and an
-	// empty list clears them
+	// the searchers after the one named. prefsKeep sends the list the
+	// page was drawn with, so another setting's save doesn't drop it.
+	// A save that leaves the field out keeps the stored list, and an
+	// empty list clears it.
 	if in.SearcherThen == nil {
 		in.SearcherThen = cur.SearcherThen
 	}

@@ -1,7 +1,6 @@
 // Package tui is magpie in the terminal: one row per agent, arrow keys to pick
 // a field, enter to change it; and pages for providers and usage beside it
-// (pages.go), routing groups (routing.go), sessions (sessions.go) and the
-// library (library.go), 1–6 to go between them. In gateway mode
+// (pages.go), routing (routing.go) and sessions (sessions.go). In gateway mode
 // (gatewaymode.Decide) the Agents page is left out.
 package tui
 
@@ -24,7 +23,6 @@ import (
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/gatewaymode"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/profile"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/sessions"
@@ -151,11 +149,6 @@ type model struct {
 	slist     []sessions.Session           // the latest sessions, the most recently active first
 	ssel      int                          // the session picked among those shown
 	sstat     bool                         // the page shows the range's stats, not its sessions
-	lib       []libRow
-	lrow      int
-	libView   *library.View
-	libAgents []library.AgentView
-	libErr    string
 }
 
 type flashMsg struct {
@@ -268,8 +261,6 @@ func (m *model) reload() {
 		m.sum, m.direct = usage.Summaries(m.period)
 	case pageSessions:
 		m.reloadSessions()
-	case pageLibrary:
-		m.reloadLibrary()
 	}
 }
 
@@ -397,10 +388,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pickMsg:
 		m.openMemberPicker(msg)
 		return m, nil
-	case probedMsg:
-		m.flash = ""
-		m.openProbe(msg.p)
-		return m, nil
 	case renamedMsg:
 		if m.gid == msg.from {
 			m.gid = msg.to
@@ -408,12 +395,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.flash, m.flashOK = trf("group/%s is group/%s now", msg.from, msg.to), true
 		m.reload()
 		return m, nil
-	case editedMsg:
-		if msg.err != nil {
-			m.flash, m.flashOK = msg.err.Error(), false
-			return m, nil
-		}
-		return m, saveInstructions(msg.text)
 	case modelsMsg:
 		m.modelsChanged()
 		if msg.missing {
@@ -440,7 +421,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.goTo(p)
 			}
 			switch m.page {
-			case pageProviders, pageGroups, pageUsage, pageSessions, pageLibrary:
+			case pageProviders, pageGroups, pageUsage, pageSessions:
 				if s := msg.String(); s == "q" || s == "esc" {
 					return m, tea.Quit
 				}
@@ -470,9 +451,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case pageSessions:
 				m.flash = ""
 				return m.updateSessions(msg)
-			case pageLibrary:
-				m.flash = ""
-				return m.updateLibrary(msg)
 			}
 			return m.updateList(msg)
 		case modeAsk:
@@ -635,7 +613,7 @@ func (m *model) openProfiles() {
 				for _, line := range profile.Report(a) {
 					text += " · " + line
 				}
-				return flashMsg{text: text, ok: a.Library == nil || len(a.Library.Problems) == 0}
+				return flashMsg{text: text, ok: true}
 			}
 		},
 		onDel: func(n string) tea.Cmd {
@@ -913,9 +891,6 @@ func (m model) View() string {
 		case pageGroups:
 			body = m.viewGroups()
 			footer = hints("↑↓", "group", "↵", "open", "n", "new", "o", "routing", "d", "remove", "u", "bring back", m.pagesKeys(), "pages", "q", "quit")
-		case pageLibrary:
-			body = m.viewLibrary()
-			footer = hints("↑↓", "item", "↵", "agents", "a", "add", "e", "edit", "u", "update skill", "i", "bring in", "d", "remove", "s", "sync", "r", "reload", m.pagesKeys(), "pages", "q", "quit")
 		case pageSessions:
 			body = m.viewSessions()
 			if m.sstat {
@@ -1146,9 +1121,6 @@ func (m model) viewName() string {
 	for _, k := range sortedKeys(snap.Fields) {
 		b.WriteString(pad + "  " + sFaint.Render(padRight(k, 18)) + sText.Render(snap.Fields[k]) + "\n")
 	}
-	if snap.Library != nil {
-		b.WriteString(pad + "  " + sFaint.Render(padRight(tr("library"), 18)) + sText.Render(strings.TrimPrefix(snap.Library.Summary(), "library: ")) + "\n")
-	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -1190,4 +1162,23 @@ func sortedKeys(m map[string]string) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// trunc 按列宽截断，中文算两列，末尾加省略号。
+func trunc(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if lipgloss.Width(s) <= n {
+		return s
+	}
+	var b strings.Builder
+	w := 0
+	for _, r := range s {
+		rw := lipgloss.Width(string(r))
+		if b.Len() > 0 && w+rw > n-1 {
+			break
+		}
+		b.WriteRune(r)
+		w += rw
+	}
+	return b.String() + "…"
 }

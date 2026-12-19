@@ -196,16 +196,3 @@ func parseLinks(out string) map[string]string {
 	}
 	return m
 }
-
-// WSLInDistro is whether local, a path of a's as magpie opens it, is in
-// the distro's own files (under \\wsl.localhost\<distro>), not on a
-// Windows drive a link there leads to: where the distro can make a link
-// magpie reads back.
-func WSLInDistro(a *Agent, local string) bool {
-	d, err := agentDistro(a)
-	if err != nil || local == "" {
-		return false
-	}
-	_, ok := below(local, d.Root)
-	return ok
-}

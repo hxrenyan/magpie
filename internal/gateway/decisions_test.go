@@ -252,8 +252,8 @@ func TestDecisionsThroughAnotherMagpie(t *testing.T) {
 }
 
 // A gateway key's rules hold on /v1/decisions as on every route: a key
-// held to other models is refused before any vendor is asked, a disabled
-// model is refused, and a key's spent limit of the model refuses it.
+// held to other models is refused before any vendor is asked, and a
+// disabled model is refused. A limit written for the model does not.
 func TestDecisionsHeldByKeysAndRules(t *testing.T) {
 	openai, _ := decidingProviders(t)
 	budget.Forget()
@@ -277,8 +277,10 @@ func TestDecisionsHeldByKeysAndRules(t *testing.T) {
 		t.Fatalf("the capped key's first call: %d %s", w.Code, w.Body.String())
 	}
 	decisionRecords(t, 1)
-	spentSaid(t, keyCall(h, secrets[1], "/v1/decisions", decisionAsked("openai/gpt-6-luna")), "openai/*")
-	if n := len(openai.all()); n != 1 {
+	if w := keyCall(h, secrets[1], "/v1/decisions", decisionAsked("openai/gpt-6-luna")); w.Code != 200 {
+		t.Fatalf("a model limit does not refuse: %d %s", w.Code, w.Body.String())
+	}
+	if n := len(openai.all()); n != 2 {
 		t.Fatalf("openai asked %d times", n)
 	}
 	if err := provider.DisableModels("openai/gpt-6-luna"); err != nil {
@@ -287,7 +289,7 @@ func TestDecisionsHeldByKeysAndRules(t *testing.T) {
 	if code, raw := postJSON(t, New(), "/v1/decisions", decisionAsked("openai/gpt-6-luna")); code != http.StatusForbidden {
 		t.Fatalf("a disabled model: %d %s", code, raw)
 	}
-	if n := len(openai.all()); n != 1 {
+	if n := len(openai.all()); n != 2 {
 		t.Fatalf("openai asked %d times", n)
 	}
 }

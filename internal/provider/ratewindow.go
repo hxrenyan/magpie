@@ -180,12 +180,6 @@ func userRateAt(ws []RateWindow, t time.Time) float64 {
 	return 0
 }
 
-// RateWindowsForModel returns the windows that apply to model, with their
-// filters cleared so callers can price each record at its own time.
-func RateWindowsForModel(ws []RateWindow, model string) []RateWindow {
-	return rateWindowsForModels(ws, []string{model})
-}
-
 func rateWindowsForModels(ws []RateWindow, models []string) []RateWindow {
 	set := make(map[string]struct{}, len(models))
 	for _, model := range models {
@@ -213,22 +207,6 @@ func rateWindowsForModels(ws []RateWindow, models []string) []RateWindow {
 func (p Provider) RateWindowsForModel(model string) []RateWindow {
 	ids := []string{model, p.OwnModelID(model), p.ListedModelID(model)}
 	return rateWindowsForModels(p.RateWindows, ids)
-}
-
-// RateAtModel is RateAt for the windows that apply to model.
-func RateAtModel(ws []RateWindow, model string, t time.Time) float64 {
-	return RateAt(RateWindowsForModel(ws, model), t)
-}
-
-// RateWindowsOf is the rate windows of the provider with id, or of the one
-// renamed from it, none for a provider not known: for a caller holding
-// a base price to read each call's time against (#2463).
-func RateWindowsOf(id string) []RateWindow {
-	p, ok := byIDOrWas(id)
-	if !ok {
-		return nil
-	}
-	return p.RateWindows
 }
 
 // RateWindowsForModelOf is RateWindowsOf narrowed to the model whose call is

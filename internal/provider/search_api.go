@@ -382,22 +382,6 @@ func SearchAPIs() []SearchAPI {
 	return slices.DeleteFunc(slices.Clone(load().Searches), func(a SearchAPI) bool { return !a.Ready() || a.Off })
 }
 
-// SearchAPIsSet counts the search APIs that can be asked; a
-// providers.json that can't be read is an error, not none.
-func SearchAPIsSet() (int, error) {
-	f, err := read()
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, a := range f.Searches {
-		if a.Ready() {
-			n++
-		}
-	}
-	return n, nil
-}
-
 // StoredSearchAPIs are the search APIs as saved, keys and all.
 func StoredSearchAPIs() []SearchAPI { return load().Searches }
 
@@ -529,61 +513,6 @@ func ArrangeSearchAPIs(order []string) error {
 		}
 	}
 	f.Searches = out
-	return store(f)
-}
-
-// RestoreSearchAPIs puts search APIs from a backup in, each replacing the
-// one of its vendor here; one that came without a key keeps the key here.
-// They are asked in the backup's order, switched on or off as they were
-// there (#2286), and one only here is asked after them.
-func RestoreSearchAPIs(as []SearchAPI) error {
-	if len(as) == 0 {
-		return nil
-	}
-	f, err := read()
-	if err != nil {
-		return err
-	}
-	out := []SearchAPI{}
-	for _, a := range as {
-		if _, ok := SearchVendorOf(a.Vendor); !ok || slices.ContainsFunc(out, func(x SearchAPI) bool { return x.Vendor == a.Vendor }) {
-			continue
-		}
-		if i := slices.IndexFunc(f.Searches, func(x SearchAPI) bool { return x.Vendor == a.Vendor }); i >= 0 {
-			a.KeepKeysOf(f.Searches[i])
-		}
-		out = append(out, a)
-	}
-	for _, a := range f.Searches {
-		if !slices.ContainsFunc(out, func(x SearchAPI) bool { return x.Vendor == a.Vendor }) {
-			out = append(out, a)
-		}
-	}
-	f.Searches, f.QuietSearchesDropped = out, true
-	return store(f)
-}
-
-// MirrorSearchAPIs makes the search APIs exactly these, as sync brings
-// them; one that came without a key keeps the key it has here.
-func MirrorSearchAPIs(as []SearchAPI) error {
-	f, err := read()
-	if err != nil {
-		return err
-	}
-	out := []SearchAPI{}
-	for _, a := range as {
-		if _, ok := SearchVendorOf(a.Vendor); !ok {
-			continue
-		}
-		if i := slices.IndexFunc(f.Searches, func(x SearchAPI) bool { return x.Vendor == a.Vendor }); i >= 0 {
-			a.KeepKeysOf(f.Searches[i])
-		}
-		out = append(out, a)
-	}
-	if len(out) == 0 && len(f.Searches) == 0 {
-		return nil
-	}
-	f.Searches, f.QuietSearchesDropped = out, true
 	return store(f)
 }
 

@@ -69,11 +69,6 @@ type FeedResult struct {
 	HasMore    bool      `json:"has_more"`
 }
 
-// Feed reads the feed. key narrows it to one gateway key's calls.
-func Feed(cursor string, f usage.Filter, limit int, key string) (FeedResult, error) {
-	return FeedContext(context.Background(), cursor, f, limit, key)
-}
-
 // FeedContext is Feed for an asker that may go away (an HTTP request),
 // which waits for its turn as usage.FeedReadContext does.
 func FeedContext(ctx context.Context, cursor string, f usage.Filter, limit int, key string) (FeedResult, error) {

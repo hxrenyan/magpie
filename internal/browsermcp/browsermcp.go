@@ -47,7 +47,6 @@ import (
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/imagemcp"
-	"github.com/yetone/magpie/internal/memory"
 )
 
 // Run serves stdin and stdout until stdin ends.
@@ -77,14 +76,9 @@ func RunVision(args []string) error {
 	return serveVision(os.Stdin, os.Stdout, gatewayBase(), toLocal)
 }
 
-// RunMemory serves the memory MCP server on stdin and stdout until stdin
-// ends.
+// RunMemory 不再提供记忆服务。
 func RunMemory(args []string) error {
-	if len(args) > 0 {
-		return fmt.Errorf("magpie mcp memory takes no arguments")
-	}
-	wd, _ := os.Getwd()
-	return serveMemory(os.Stdin, os.Stdout, gatewayBase(), wd)
+	return fmt.Errorf("magpie no longer serves memory")
 }
 
 // RunSessions serves the sessions MCP server on stdin and stdout until
@@ -127,86 +121,9 @@ func serveMailbox(in io.Reader, out io.Writer, base, wd string) error {
 	return relay(in, withFolder(&bridge{base: base, path: gateway.MailboxMCPPath, title: "Magpie Mailbox", stream: true, client: &http.Client{Timeout: 10 * time.Minute}, out: out}, wd))
 }
 
-// RunArtifacts serves the artifacts MCP server on stdin and stdout until
-// stdin ends.
+// RunArtifacts 不再提供产物服务。
 func RunArtifacts(args []string) error {
-	toLocal, err := imagemcp.WSLPathMapper("artifacts", args)
-	if err != nil {
-		return err
-	}
-	wd, _ := os.Getwd()
-	return serveArtifacts(os.Stdin, os.Stdout, gatewayBase(), wd, toLocal)
-}
-
-// serveArtifacts passes each line to the gateway's artifacts server, as
-// serveMemory does. A publish may carry a version's files inline, up to
-// what the gateway takes.
-func serveArtifacts(in io.Reader, out io.Writer, base, wd string, toLocal func(string) string) error {
-	b := withFolder(&bridge{base: base, path: gateway.ArtifactsMCPPath, title: "Magpie Artifacts", client: &http.Client{Timeout: 2 * time.Minute}, out: out, most: 96 << 20}, wd)
-	if toLocal != nil {
-		rememberClient := b.fix
-		b.fix = func(body []byte) []byte {
-			return artifactPaths(rememberClient(body), toLocal)
-		}
-	}
-	return relay(in, b)
-}
-
-// artifactPaths translates only the local sources of a publish. The
-// gateway still reads the files, and relative paths use the bridge's cwd.
-func artifactPaths(body []byte, toLocal func(string) string) []byte {
-	var msg, params, args map[string]json.RawMessage
-	if json.Unmarshal(body, &msg) != nil || string(msg["method"]) != `"tools/call"` ||
-		json.Unmarshal(msg["params"], &params) != nil || string(params["name"]) != `"publish_artifact"` ||
-		json.Unmarshal(params["arguments"], &args) != nil {
-		return body
-	}
-
-	page := artifactPath(args["file_path"], toLocal)
-	if page != nil {
-		args["file_path"] = page
-	}
-	var files map[string]json.RawMessage
-	filesChanged := false
-	if json.Unmarshal(args["files"], &files) == nil {
-		for name, raw := range files {
-			if p := artifactPath(raw, toLocal); p != nil {
-				files[name] = p
-				filesChanged = true
-				continue
-			}
-			var source map[string]json.RawMessage
-			if json.Unmarshal(raw, &source) == nil {
-				if p := artifactPath(source["from"], toLocal); p != nil {
-					source["from"] = p
-					files[name], _ = json.Marshal(source)
-					filesChanged = true
-				}
-			}
-		}
-	}
-	if page == nil && !filesChanged {
-		return body
-	}
-	if filesChanged {
-		args["files"], _ = json.Marshal(files)
-	}
-	params["arguments"], _ = json.Marshal(args)
-	msg["params"], _ = json.Marshal(params)
-	out, _ := json.Marshal(msg)
-	return out
-}
-
-func artifactPath(raw json.RawMessage, toLocal func(string) string) json.RawMessage {
-	var path string
-	if json.Unmarshal(raw, &path) != nil {
-		return nil
-	}
-	if local := wslFilePath(path, toLocal); local != path {
-		out, _ := json.Marshal(local)
-		return out
-	}
-	return nil
+	return fmt.Errorf("magpie no longer serves artifacts")
 }
 
 // wslFilePath maps a Linux path or local file URI for the distro named
@@ -273,26 +190,6 @@ func serveVision(in io.Reader, out io.Writer, base string, toLocal func(string) 
 	wd, _ := os.Getwd()
 	return relay(in, &bridge{base: base, path: gateway.VisionMCPPath, title: "Magpie Image Recognition", client: &http.Client{Timeout: 5 * time.Minute}, out: out,
 		most: 32 << 20, fix: func(b []byte) []byte { return imageFrom(b, wd, toLocal) }})
-}
-
-// serveMemory passes each line to the gateway's memory server, with wd,
-// the folder the agent started this in, the client name its initialize
-// gave, and wd's project as found here: a gateway on another computer
-// can't look in wd, and takes the project from these (#8880).
-func serveMemory(in io.Reader, out io.Writer, base, wd string) error {
-	b := withFolder(&bridge{base: base, path: gateway.MemoryMCPPath, title: "Magpie Memory", client: &http.Client{Timeout: time.Minute}, out: out}, wd)
-	if p := memory.ProjectOf(wd); p != nil {
-		folder := b.header
-		b.header = func(h http.Header) {
-			folder(h)
-			h.Set(gateway.MemoryProjectKeyHeader, p.Key)
-			h.Set(gateway.MemoryProjectNameHeader, p.Name)
-			if len(p.Roots) > 0 {
-				h.Set(gateway.MemoryProjectRootHeader, p.Roots[0])
-			}
-		}
-	}
-	return relay(in, b)
 }
 
 // withFolder sends b's messages with wd and the client name its

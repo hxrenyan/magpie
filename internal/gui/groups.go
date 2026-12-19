@@ -15,7 +15,6 @@ import (
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/groupshare"
-	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -84,7 +83,7 @@ type groupsJSON struct {
 	// JSRoutings: the routings JS gateway plugins serve now, as in the
 	// state, read again each time the page is shown: one installed since
 	// the state was read is offered at once (guhailin3 on X)
-	JSRoutings []middleware.Routing `json:"jsRoutings"`
+	JSRoutings []jsRouting `json:"jsRoutings"`
 	// Names: how many models and groups the agents' lists show by each
 	// name (provider.NamesListed), so the editor's "Agents' lists show"
 	// says the "· routing group" a group named as a model keeps under Off
@@ -486,7 +485,7 @@ func groupsState() groupsJSON {
 	_, offset := time.Now().Zone()
 	out := groupsJSON{Groups: []groupJSON{}, Models: []modelRef{}, Pools: []poolJSON{}, Deciders: []modelRef{}, Drawers: []modelRef{}, Found: provider.AutoGroupsOn(), OfOne: provider.AutoGroupsOfOneOn(), Templates: provider.Templates(),
 		Clock: clockJSON{Zone: provider.LocalZone(), Offset: offset}}
-	out.JSRoutings = middleware.Routings()
+	out.JSRoutings = nil
 	out.Names = provider.NamesListed("")
 	out.Links, out.From = groupshare.Shared(), groupshare.Sources()
 	def := settings.Load()

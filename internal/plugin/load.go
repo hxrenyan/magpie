@@ -164,34 +164,6 @@ func AccountLoad(provider, account, model string, now time.Time) (pct float64, a
 	return l.pct, l.at, true
 }
 
-// FreshLoads is every load reported for a provider as a whole less than
-// LoadFresh before now, by plugin provider id and then the model id
-// lowercased, as ModelLoad answers each: nil when none is (a magpie with
-// no plugin reporting). One account's loads are AccountLoad's.
-func FreshLoads(now time.Time) map[string]map[string]float64 {
-	loads.Lock()
-	defer loads.Unlock()
-	var out map[string]map[string]float64
-	for k, m := range loads.m {
-		if k.account != "" {
-			continue
-		}
-		for model, l := range m {
-			if now.Sub(l.at) > LoadFresh {
-				continue
-			}
-			if out == nil {
-				out = map[string]map[string]float64{}
-			}
-			if out[k.provider] == nil {
-				out[k.provider] = map[string]float64{}
-			}
-			out[k.provider][model] = l.pct
-		}
-	}
-	return out
-}
-
 // LoadedModels is, by plugin provider id, every model with a load reported
 // less than LoadFresh before now, for the provider as a whole or for any
 // of its accounts, lowercased: what a reader then asks AccountLoad about,

@@ -11,20 +11,20 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/yetone/magpie/internal/davsync"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/settings"
 )
 
-// archiveStore is the bucket a call is read back from: sync's S3 one, or
-// a test's.
+// archiveStore is where a call is read back from: this computer's archive,
+// or a test's.
 type archiveStore interface {
 	Open(ctx context.Context, name string) (io.ReadCloser, int64, error)
 }
 
+// archiveBucket is always off. Sync to an object bucket is gone; calls
+// stay on this computer.
 var archiveBucket = func() (archiveStore, bool) {
-	b, ok := davsync.SyncBucket()
-	return b, ok
+	return nil, false
 }
 
 // localArchive is the archive on this computer, kept while sync has no S3
@@ -90,9 +90,6 @@ func openArchive(r *http.Request) (io.ReadCloser, int64, string, error) {
 		return nil, 0, "", errors.New("Not in the archive on this computer: it is saved just after the call, the oldest are removed past the archive's size, or the save failed (magpie's log says why)")
 	}
 	body, size, err := b.Open(r.Context(), name)
-	if errors.Is(err, davsync.ErrNoObject) {
-		return nil, 0, "", errors.New("Not in the archive yet: it is uploaded just after the call, or the upload failed (magpie's log says why)")
-	}
 	if err != nil {
 		return nil, 0, "", err
 	}
@@ -100,11 +97,9 @@ func openArchive(r *http.Request) (io.ReadCloser, int64, string, error) {
 }
 
 // archiveRoutes are the request archive: its switch on the Usage page, a
-// call read back from this computer or the bucket by its date and id, for
-// the Usage and Routing pages, and its file, downloaded whole
-// (gateway/archive.go). With sync to an S3 bucket or an Azure Blob container the switch is
-// RequestArchive, which sync carries to every computer; with none it is
-// RequestArchiveLocal, this computer's own, and calls are kept on its disk.
+// call read back from this computer by its date and id, for the Usage and
+// Routing pages, and its file, downloaded whole (gateway/archive.go).
+// Calls are kept on this computer.
 func archiveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/settings/archive", func(rw http.ResponseWriter, r *http.Request) {
 		var in struct{ On bool }
@@ -113,11 +108,7 @@ func archiveRoutes(mux *http.ServeMux) {
 			return
 		}
 		s := settings.Load()
-		if _, ok := davsync.SyncBucket(); ok {
-			s.RequestArchive = in.On
-		} else {
-			s.RequestArchiveLocal = in.On
-		}
+		s.RequestArchiveLocal = in.On
 		if err := settings.Save(s); err != nil {
 			fail(rw, err)
 			return
@@ -230,11 +221,7 @@ type archiveJSON struct {
 func archiveState() archiveJSON {
 	s := settings.Load()
 	var a archiveJSON
-	if b, ok := davsync.SyncBucket(); ok {
-		a.On, a.Bucket, a.Cap = s.RequestArchive, b.Where(), gateway.BucketArchiveCap()
-	} else {
-		a.On, a.Folder, a.Cap = s.RequestArchiveLocal, tilde(gateway.LocalArchive().Dir), gateway.LocalArchiveCap()
-	}
+	a.On, a.Folder, a.Cap = s.RequestArchiveLocal, tilde(gateway.LocalArchive().Dir), gateway.LocalArchiveCap()
 	if a.On {
 		a.Error, _ = gateway.ArchiveError()
 	}

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/memdistill"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/usage"
 )
@@ -277,7 +276,7 @@ func TestOwnRequestsHeldToMagpiesKey(t *testing.T) {
 	s := New()
 	h := s.Handler()
 	memory := func() *httptest.ResponseRecorder {
-		return agentAsk(t, h, memdistill.Agent, "/v1/messages", agentRoutes[2].body)
+		return agentAsk(t, h, OwnAgent, "/v1/messages", agentRoutes[2].body)
 	}
 	inProcess := map[string]func(context.Context){
 		"search": func(ctx context.Context) { s.searchWith(ctx, provider.Provider{ID: "relay"}, "m", "q", "") },
@@ -336,7 +335,7 @@ func TestOwnRequestsRestingKeyFallsBack(t *testing.T) {
 	h := New().Handler()
 	body := agentRoutes[2].body
 	limited["sk-B"] = true
-	w := agentAsk(t, h, memdistill.Agent, "/v1/messages", body)
+	w := agentAsk(t, h, OwnAgent, "/v1/messages", body)
 	if keys := got(); w.Code != 200 || !slices.Equal(keys, []string{"sk-B", "sk-S"}) {
 		t.Fatalf("magpie's key limited: %d %s (%v)", w.Code, w.Body.String(), keys)
 	}
@@ -350,7 +349,7 @@ func TestOwnRequestsRestingKeyFallsBack(t *testing.T) {
 	if err := provider.Save(*p); err != nil {
 		t.Fatal(err)
 	}
-	w = agentAsk(t, h, memdistill.Agent, "/v1/messages", body)
+	w = agentAsk(t, h, OwnAgent, "/v1/messages", body)
 	if keys := got(); w.Code != 403 || !strings.Contains(w.Body.String(), "magpie's own requests are set to use") || !strings.Contains(w.Body.String(), "Accounts by agent") || len(keys) != 0 {
 		t.Fatalf("magpie's key off: %d %s (%v)", w.Code, w.Body.String(), keys)
 	}

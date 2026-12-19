@@ -64,6 +64,13 @@ type imageReply struct {
 // what `magpie tool` waits on and saves by, beside the text an agent reads
 func (m imageReply) meta(k string) string { return string(m.Result.Meta[k]) }
 
+// limitRefusal is a tool error that names a gateway key's limit. A video
+// tool with no video model is a different failure.
+func limitRefusal(text string) bool {
+	low := strings.ToLower(text)
+	return strings.Contains(low, "key limit") || strings.Contains(low, "held to a limit")
+}
+
 func readImageReply(t *testing.T, w *httptest.ResponseRecorder) imageReply {
 	t.Helper()
 	if w.Code != 200 {
@@ -367,7 +374,7 @@ func TestImageMCPFileLinkOpensWithoutKey(t *testing.T) {
 	}
 }
 
-// A gateway key past its limit draws nothing through the server.
+// A gateway key with a limit written down still draws through the server.
 func TestImageMCPHeldToKeyLimit(t *testing.T) {
 	s, e := easeled(t)
 	t.Cleanup(s.imageStore.running.Wait)
@@ -392,12 +399,12 @@ func TestImageMCPHeldToKeyLimit(t *testing.T) {
 	}
 	for _, tool := range []string{GenerateImageTool, GenerateVideoTool} {
 		m := readImageReply(t, imagePost(h, "127.0.0.1:5000", imageToolCall(tool, map[string]any{"prompt": "a magpie"}), "Authorization", "Bearer "+secrets[0]))
-		if !m.Result.IsError || !strings.Contains(m.Result.Content[0].Text, `"Capped"`) {
-			t.Fatalf("%s, a spent key: %+v", tool, m)
+		if m.Result.IsError && (tool == GenerateImageTool || limitRefusal(m.Result.Content[0].Text)) {
+			t.Fatalf("%s was refused: %+v", tool, m)
 		}
 	}
-	if n := len(e.got("/v1/images/generations")); n != 0 {
-		t.Fatalf("a spent key drew %d times", n)
+	if n := len(e.got("/v1/images/generations")); n == 0 {
+		t.Fatal("a limited key drew nothing")
 	}
 	// without a key, from this computer, it draws
 	if m := readImageReply(t, imagePost(h, "127.0.0.1:5000", imageToolCall(GenerateImageTool, map[string]any{"prompt": "a magpie"}))); m.Result.IsError {

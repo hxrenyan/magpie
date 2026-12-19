@@ -371,51 +371,6 @@ func TestBridgeTakesTheRoutersCaller(t *testing.T) {
 		}
 	}
 }
-
-// magpie mcp memory relays each line to the gateway's memory server with
-// the folder the agent started it in, and, from initialize on, the client
-// name the agent gave, so the gateway knows the project and the agent.
-func TestMemoryBridgeSendsFolderAndClient(t *testing.T) {
-	var mu sync.Mutex
-	type seen struct{ path, method, cwd, client string }
-	var got []seen
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		var m struct {
-			ID     json.RawMessage
-			Method string
-		}
-		json.Unmarshal(b, &m)
-		mu.Lock()
-		got = append(got, seen{r.URL.Path, m.Method, r.Header.Get(gateway.MemoryCwdHeader), r.Header.Get(gateway.MemoryClientHeader)})
-		mu.Unlock()
-		if len(m.ID) == 0 {
-			w.WriteHeader(http.StatusAccepted)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{}})
-	}))
-	defer srv.Close()
-	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"claude-code","version":"2"}}}` + "\n" +
-		`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" +
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memory_search","arguments":{"query":"x"}}}` + "\n")
-	var out bytes.Buffer
-	if err := serveMemory(in, &out, srv.URL, "/work/repo"); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 3 {
-		t.Fatalf("got %+v", got)
-	}
-	for _, g := range got {
-		if g.path != gateway.MemoryMCPPath || g.cwd != "/work/repo" || g.client != "claude-code" {
-			t.Fatalf("%s sent %+v", g.method, g)
-		}
-	}
-	if n := strings.Count(strings.TrimSpace(out.String()), "\n") + 1; n != 2 {
-		t.Fatalf("out: %q", out.String())
-	}
-}
-
 func TestClientName(t *testing.T) {
 	for in, want := range map[string]string{
 		`{"method":"initialize","params":{"clientInfo":{"name":" codex-mcp-client "}}}`: "codex-mcp-client",
@@ -429,114 +384,6 @@ func TestClientName(t *testing.T) {
 	}
 }
 
-// Over stdio, as over HTTP, memory_context says who the server takes the
-// agent for and which project, and a save names another project's folder
-// (#6392, Norethcy on X): the real gateway, behind magpie mcp memory.
-func TestMemoryBridgeContextAndProject(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	gw := httptest.NewServer(gateway.New().Handler())
-	defer gw.Close()
-	d := t.TempDir()
-	repo := func(name string) string {
-		dir := filepath.Join(d, name)
-		gitInit(t, filepath.Join(dir, ".git"))
-		cfg := "[remote \"origin\"]\n\turl = https://github.com/someone/" + name + ".git\n"
-		if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte(cfg), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return dir
-	}
-	here, target := repo("organizer"), repo("target")
-	// the relay sends lines at once, so the search goes in a second run
-	byID := map[string]string{}
-	for _, calls := range []string{
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memory_context","arguments":{}}}` + "\n" +
-			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"memory_save","arguments":{"text":"Builds run on mote","kind":"fact","project":"../target"}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"memory_search","arguments":{"scope":"project","project":"` + filepath.ToSlash(target) + `"}}}`,
-	} {
-		in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"codex","version":"memory-migration"}}}` + "\n" +
-			`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" + calls + "\n")
-		var out bytes.Buffer
-		if err := serveMemory(in, &out, gw.URL, here); err != nil {
-			t.Fatal(err)
-		}
-		for _, l := range strings.Split(strings.TrimSpace(out.String()), "\n") {
-			var m struct{ ID json.RawMessage }
-			json.Unmarshal([]byte(l), &m)
-			byID[string(m.ID)] = l
-		}
-	}
-	for id, want := range map[string]string{
-		"2": `Agent: codex (from the client named at magpie mcp memory's initialize)`,
-		"3": `this project (github.com/someone/target)`,
-		"4": `(looked in: project github.com/someone/target)`,
-	} {
-		if !strings.Contains(byID[id], want) {
-			t.Fatalf("call %s: %s, want %q", id, byID[id], want)
-		}
-	}
-	if !strings.Contains(byID["2"], "Project: github.com/someone/organizer") || !strings.Contains(byID["4"], "Builds run on mote") {
-		t.Fatalf("answers: %v", byID)
-	}
-}
-
-// gitInit lays out at dotGit what git looks for in a repository's .git
-// (provider.GitAt), as git init does: a HEAD, objects and refs.
-func gitInit(t *testing.T, dotGit string) {
-	t.Helper()
-	for _, d := range []string{"objects", "refs/heads"} {
-		if err := os.MkdirAll(filepath.Join(dotGit, d), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(dotGit, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// magpie mcp memory names the project its folder is in, as found on the
-// agent's computer: a gateway on another computer can't look in that
-// folder, and keeps project memories under it (#8880).
-func TestMemoryBridgeNamesItsProject(t *testing.T) {
-	dir := t.TempDir()
-	gitInit(t, filepath.Join(dir, ".git"))
-	if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[remote \"origin\"]\n\turl = https://github.com/acme/app.git\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var mu sync.Mutex
-	var got []http.Header
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		got = append(got, r.Header.Clone())
-		mu.Unlock()
-		io.WriteString(w, `{"jsonrpc":"2.0","id":1,"result":{}}`)
-	}))
-	defer srv.Close()
-	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"codex","version":"1"}}}` + "\n")
-	if err := serveMemory(in, io.Discard, srv.URL, dir); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("asked %d times", len(got))
-	}
-	h := got[0]
-	if h.Get(gateway.MemoryProjectKeyHeader) != "github.com/acme/app" || h.Get(gateway.MemoryProjectNameHeader) != "app" || h.Get(gateway.MemoryProjectRootHeader) != dir {
-		t.Fatalf("project headers: %v", h)
-	}
-	if h.Get(gateway.MemoryCwdHeader) != dir || h.Get(gateway.MemoryClientHeader) != "codex" {
-		t.Fatalf("folder and client: %v", h)
-	}
-}
-
-// A bridge pointed (MAGPIE_GATEWAY) at another computer's gateway never
-// hands it this magpie's sharing key, with which whoever runs that address
-// could spend every subscription this magpie shares: it sends the loopback
-// token, which spends nothing.
 func TestBridgeKeepsTheSharingKeyFromAnotherComputer(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("MAGPIE_ADDR", "192.0.2.1:3425")
@@ -563,7 +410,7 @@ func TestBridgeKeepsTheSharingKeyFromAnotherComputer(t *testing.T) {
 	for _, base := range []string{"http://198.51.100.7:3425", "http://friend.example:3425", "https://magpie.example.com"} {
 		got = ""
 		var out bytes.Buffer
-		b := &bridge{base: base, path: gateway.MemoryMCPPath, title: "Magpie Memory", client: client, out: &out}
+		b := &bridge{base: base, path: gateway.SessionsMCPPath, title: "Magpie Sessions", client: client, out: &out}
 		if err := relay(strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`+"\n"), b); err != nil {
 			t.Fatal(err)
 		}
@@ -572,86 +419,6 @@ func TestBridgeKeepsTheSharingKeyFromAnotherComputer(t *testing.T) {
 		}
 	}
 }
-
-func TestArtifactsBridgeReadsWSLPathsFromAWindowsFolder(t *testing.T) {
-	t.Chdir(t.TempDir())
-	type publishArgs struct {
-		FilePath string                     `json:"file_path"`
-		Files    map[string]json.RawMessage `json:"files"`
-	}
-	received := make(chan publishArgs, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var call struct {
-			Params struct {
-				Arguments json.RawMessage
-			}
-		}
-		if err := json.NewDecoder(r.Body).Decode(&call); err != nil {
-			t.Errorf("decode request: %v", err)
-			return
-		}
-		var args publishArgs
-		if err := json.Unmarshal(call.Params.Arguments, &args); err != nil {
-			t.Errorf("decode arguments: %v", err)
-			return
-		}
-		received <- args
-		io.WriteString(w, `{"jsonrpc":"2.0","id":1,"result":{}}`)
-	}))
-	defer srv.Close()
-	t.Setenv("MAGPIE_GATEWAY", srv.URL)
-
-	in, err := os.CreateTemp(t.TempDir(), "stdin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer in.Close()
-	_, err = in.WriteString(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"publish_artifact","arguments":{"file_path":"file:///home/me/demo%20page.html","files":{"style.css":{"from":"/home/me/style.css"},"app.js":"/win/c/work/app.js","relative.css":"./relative.css","native.js":"C:\\work\\native.js","inline.txt":{"text":"/home/me/literal"},"retired.txt":null}}}}` + "\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := in.Seek(0, io.SeekStart); err != nil {
-		t.Fatal(err)
-	}
-	out, err := os.CreateTemp(t.TempDir(), "stdout")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer out.Close()
-	stdin, stdout := os.Stdin, os.Stdout
-	os.Stdin, os.Stdout = in, out
-	defer func() { os.Stdin, os.Stdout = stdin, stdout }()
-	if err := RunArtifacts([]string{"--wsl", "Magpie-7929-Test", "--mount", "/win"}); err != nil {
-		t.Fatal(err)
-	}
-	var args publishArgs
-	select {
-	case args = <-received:
-	default:
-		t.Fatal("gateway did not receive a publish")
-	}
-	const share = `\\wsl$\Magpie-7929-Test`
-	if want := share + `\home\me\demo page.html`; args.FilePath != want {
-		t.Errorf("page = %q, want %q", args.FilePath, want)
-	}
-	for name, want := range map[string]string{
-		"style.css":    `{"from":"\\\\wsl$\\Magpie-7929-Test\\home\\me\\style.css"}`,
-		"app.js":       `"C:\\work\\app.js"`,
-		"relative.css": `"./relative.css"`,
-		"native.js":    `"C:\\work\\native.js"`,
-		"inline.txt":   `{"text":"/home/me/literal"}`,
-		"retired.txt":  `null`,
-	} {
-		if got := string(args.Files[name]); got != want {
-			t.Errorf("%s = %s, want %s", name, got, want)
-		}
-	}
-}
-
-// serveMailbox asks for Streamable HTTP event streams, writes each
-// notifications/progress event to stdout as it arrives before the final
-// response, and cancels an in-flight wait on notifications/cancelled
-// (zhDoveLie on X).
 func TestServeMailboxStreamsSSEAndCancels(t *testing.T) {
 	gate := make(chan struct{})
 	var closeGate sync.Once

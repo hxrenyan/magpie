@@ -1,18 +1,14 @@
 package gateway
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -42,9 +38,9 @@ const codexShaped = `{"model":"fixture/gpt-test","stream":true,"store":false,"in
 // out its 3s and fails.
 func TestQuietCodexStreamKeptAliveThroughReplyWriters(t *testing.T) {
 	for _, tc := range []struct {
-		name              string
-		masks, middleware bool
-	}{{"masked", true, false}, {"a middleware", false, true}} {
+		name  string
+		masks bool
+	}{{"masked", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			fresh(t)
 			quietFast(t)
@@ -73,16 +69,6 @@ func TestQuietCodexStreamKeptAliveThroughReplyWriters(t *testing.T) {
 			if err := settings.Save(settings.Settings{Redact: tc.masks, RedactPersonal: tc.masks}); err != nil {
 				t.Fatal(err)
 			}
-			if tc.middleware {
-				mw := filepath.Join(t.TempDir(), "upper.middleware.js")
-				os.WriteFile(mw, []byte(`export function onEvent(ev) { if (ev.delta) ev.delta = ev.delta.toUpperCase(); return ev; }`), 0o644)
-				b, _ := json.Marshal(plugin.List{Plugins: []plugin.Entry{{Spec: mw}}})
-				os.MkdirAll(settings.Dir(), 0o755)
-				os.WriteFile(filepath.Join(settings.Dir(), "plugins.json"), b, 0o644)
-				middleware.Reload()
-				t.Cleanup(middleware.Reload)
-			}
-
 			gw := httptest.NewServer(New().Handler())
 			t.Cleanup(gw.Close)
 			resp, err := http.Post(gw.URL+"/v1/responses", "application/json", strings.NewReader(codexShaped))
@@ -99,11 +85,7 @@ func TestQuietCodexStreamKeptAliveThroughReplyWriters(t *testing.T) {
 			if timedOut.Load() || resp.StatusCode != 200 || alive < 0 || words < alive {
 				t.Fatalf("the agent heard no keepalive while the vendor was quiet (held %v): %d %q", timedOut.Load(), resp.StatusCode, body)
 			}
-			hello := "hello"
-			if tc.middleware {
-				hello = "HELLO"
-			}
-			if !strings.Contains(body[alive:], hello) || !strings.Contains(body, "response.completed") {
+			if !strings.Contains(body[alive:], "hello") || !strings.Contains(body, "response.completed") {
 				t.Fatalf("the reply after the keepalives: %q", body)
 			}
 		})

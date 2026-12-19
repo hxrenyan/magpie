@@ -103,10 +103,6 @@ func validID(id string) bool {
 	return true
 }
 
-// ValidComputer is whether id can be another computer's id: a folder name
-// and a file name's first part, nothing else.
-func ValidComputer(id string) bool { return validID(id) }
-
 // OwnDays are this computer's calls since the day of since, by day, as the
 // Usage page lists them: a call another magpie passed on here is left to
 // that computer, which counts it itself, and where the request archive
@@ -234,14 +230,6 @@ func DropShared(computer, day string) {
 		os.Remove(nameFile(computer))
 		os.Remove(filepath.Join(OthersDir(), computer))
 	}
-}
-
-// DropAllShared lets every other computer's usage go: sync, or its sharing
-// of usage, was turned off.
-func DropAllShared() {
-	settleMu.Lock()
-	defer settleMu.Unlock()
-	os.RemoveAll(OthersDir())
 }
 
 // sharedSource is one kept day, for the request page to read when it changed.

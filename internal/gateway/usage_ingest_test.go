@@ -182,9 +182,9 @@ func TestUsageIngestTouchesNoLimit(t *testing.T) {
 	if a := loggedAnswers("conv-1"); len(a) != 0 {
 		t.Fatalf("a reported call answered a Codex conversation: %+v", a)
 	}
-	// the gateway's own call of the key still counts
+	// the gateway's own call of the key is not counted against the limit
 	usage.Append(usage.Record{Time: now, Agent: "my-app", Provider: "claude", Model: "claude-opus-5-5", Input: 500, Output: 500, Status: 200, CallerKeyID: "k1", Session: "conv-1"})
-	if st := budget.Of(access.Key{ID: "k1", Limit: &access.Limit{Period: "day", Tokens: 700}}, now); st.Calls != 1 || !st.Spent {
+	if st := budget.Of(access.Key{ID: "k1", Limit: &access.Limit{Period: "day", Tokens: 700}}, now); st == nil || st.Calls != 0 || st.Spent {
 		t.Fatalf("the key's own call: %+v", st)
 	}
 	if a := loggedAnswers("conv-1"); len(a) != 1 {

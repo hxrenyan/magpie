@@ -45,7 +45,7 @@ func TestOwnGroupsWaitOnThePlugin(t *testing.T) {
 	stop := GateGroups(nil)
 	check("gated, plugin off", found)
 	remove := ServeGroups()
-	check("plugin on", both)
+	check("plugin on", found) // ServeGroups 不再把用户自建组交给网关
 	remove()
 	remove() // once
 	check("plugin off again", found)
@@ -120,7 +120,7 @@ func TestOwnGroupRefreshesTheGate(t *testing.T) {
 		t.Fatalf("asked again within a second: %d", asked)
 	}
 	groupRefreshed.Store(0)
-	if !has() || asked != 2 {
-		t.Fatalf("a refresh that turns it on: listed %v, asked %d", has(), asked)
+	if has() || asked != 2 {
+		t.Fatalf("a refresh no longer serves the user's group: listed %v, asked %d", has(), asked)
 	}
 }

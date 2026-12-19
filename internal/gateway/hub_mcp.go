@@ -599,13 +599,6 @@ var (
 	hubCallWait = 50 * time.Second
 )
 
-// HubCallWait is how long the hub waits for a call of a server with no
-// call timeout of its own.
-func HubCallWait() time.Duration { return hubCallWait }
-
-// HubListWait is how long the hub's tools/list waits for the servers.
-func HubListWait() time.Duration { return hubListWait }
-
 // hubWait is how long a call of a server whose own call timeout is d
 // waits: d, else hubCallWait.
 func hubWait(d time.Duration) time.Duration {
@@ -634,9 +627,8 @@ func hubSecs(d time.Duration) string {
 }
 
 // hubBody matches the largest built-in server reachable through the hub
-// (artifactsMCPBody for 64 MiB inline publishes, #10471; visionMCPBody for
-// 32 MiB inline images).
-const hubBody = artifactsMCPBody
+// (visionMCPBody, 32 MiB inline images).
+const hubBody = visionMCPBody
 
 const errHubOff = "magpie's MCP hub is off, so it runs no server's tools: turn it on in magpie's Library → MCP"
 
@@ -1329,10 +1321,6 @@ func hubWhere(r *http.Request) string {
 	}
 	return ""
 }
-
-// HostName is this computer's name, what the router says of itself to an
-// agent on another computer when the user set no words of their own.
-func HostName() string { return hostName() }
 
 // hubRootsWait is how long the agent is given to say its roots.
 var hubRootsWait = 3 * time.Second

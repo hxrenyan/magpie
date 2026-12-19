@@ -1250,66 +1250,6 @@ func unreached(a *Agent, err error) *Agent {
 // distro: a link there the distro couldn't resolve; nil for any other.
 func (a *Agent) Unreached() error { return a.unreached }
 
-// WSLOpen is path, under the home of a, an agent in a WSL distro, where
-// magpie can open it (distro.open): below a link of the distro's, where
-// the link leads. The error says a link there couldn't be resolved. Any
-// other agent's path is as it is.
-func WSLOpen(a *Agent, path string) (string, error) {
-	if a == nil || a.WSL == "" {
-		return path, nil
-	}
-	wsl.Lock()
-	d := wsl.seen[a.WSL]
-	var c distro
-	if d != nil {
-		c = *d
-	}
-	wsl.Unlock()
-	if d == nil || c.Root == "" {
-		return path, nil
-	}
-	return c.open(path)
-}
-
-// WSLBin is where the distro's probe found the command of a, an agent in
-// a WSL distro, as the distro spells it (/home/me/.nvm/…/bin/claude); ""
-// when it found none there or a isn't in WSL. A tool run for a in the
-// distro (billion-context's installer runs `claude mcp add`) is given its
-// folder on PATH, since a login shell's PATH may not reach a Node
-// manager's folder (wslbin).
-func WSLBin(a *Agent) string {
-	if a == nil || a.WSL == "" {
-		return ""
-	}
-	kind, _, _ := strings.Cut(a.ID, "@")
-	kind, _, _ = strings.Cut(kind, "#")
-	wsl.Lock()
-	defer wsl.Unlock()
-	d := wsl.seen[a.WSL]
-	if d == nil {
-		return ""
-	}
-	for _, k := range wslKinds {
-		if k.id == kind && k.bin != "" {
-			if p := d.Paths[k.bin]; strings.HasPrefix(p, "/") {
-				return p
-			}
-		}
-	}
-	return ""
-}
-
-// WSLLocal is linux, an absolute path as the distro of a spells it
-// (one an agent's own config names), where magpie opens it: through the
-// distro's root, below a link where the link leads (WSLOpen).
-func WSLLocal(a *Agent, linux string) (string, error) {
-	d, err := agentDistro(a)
-	if err != nil {
-		return "", err
-	}
-	return d.open(d.local(linux))
-}
-
 // asleep is a stopped distro's agent: its fields read what magpie last
 // saw, their options come from magpie alone, and it has no files to check,
 // sync or migrate (Path and Dir are empty); setting a field goes to the
@@ -1998,16 +1938,6 @@ func wslRemember(name, key, v string) {
 	}
 	d.Values[key] = v
 	wsl.dirty = true
-}
-
-// WSLKeep has magpie remember v under key for the WSL distro name, in
-// wsl.json beside what its probe found, for while the distro is stopped:
-// what another package learnt of the distro's files while it ran (the
-// library's places for each agent there), which it can't read again then
-// without starting it (#3896). Nothing is kept for a distro never found.
-func WSLKeep(name, key, v string) {
-	wslRemember(name, key, v)
-	wslSave()
 }
 
 // WSLKept is what WSLKeep last kept under key for the distro; "" for

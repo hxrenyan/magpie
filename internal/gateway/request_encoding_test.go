@@ -216,7 +216,7 @@ func TestKeyLimitReservesDecodedBody(t *testing.T) {
 	if got := <-done; !strings.HasPrefix(got, "200 ") {
 		t.Fatalf("zstd request: %s", got)
 	}
-	if st.InFlight != 1 || st.Reserved < int64(len(body))/4 {
-		t.Fatalf("held at %d tokens for a %d-byte body sent as %d bytes", st.Reserved, len(body), len(sent))
+	if st == nil || st.InFlight != 0 || st.Reserved != 0 {
+		t.Fatalf("a written limit held the request: %+v", st)
 	}
 }

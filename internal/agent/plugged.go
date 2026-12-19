@@ -76,17 +76,6 @@ func PluginErrors() map[string]string {
 	return out
 }
 
-// PluginAgentOf is the id of the agent the plugin spec adds, "" for none.
-func PluginAgentOf(spec string) string {
-	list, _ := agentplug.List()
-	for _, a := range list {
-		if a.Spec == spec {
-			return a.Desc.ID
-		}
-	}
-	return ""
-}
-
 // pluggedAgents are the agents plugins add, but one whose id or alias is
 // one of builtin's, which errs (when not nil) says.
 func pluggedAgents(home string, builtin []*Agent, errs map[string]string) []*Agent {
@@ -117,13 +106,6 @@ func pluggedAgents(home string, builtin []*Agent, errs map[string]string) []*Age
 		out = append(out, plugged(here(home), p))
 	}
 	return out
-}
-
-// PluginPath is a path an agent plugin gives, as it reads its config's:
-// ~ and $VAR expanded against this user's home.
-func PluginPath(p string) string {
-	home, _ := homes()
-	return pluggedPath(home, p)
 }
 
 // pluggedPath is the file a plugin names, with ~ and $VAR as a shell

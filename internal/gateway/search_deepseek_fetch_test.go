@@ -565,7 +565,7 @@ func TestDeepSeekFetchPaginationAndBudget(t *testing.T) {
 		}
 	})
 
-	t.Run("over-budget caller key gets neutral refusal without hitting DeepSeek Fetch API", func(t *testing.T) {
+	t.Run("a written caller-key limit does not stop DeepSeek Fetch", func(t *testing.T) {
 		round1SSE := sse(
 			`event: message_start`+"\n"+`data: {"type":"message_start","message":{"id":"msg_b1","type":"message","role":"assistant","model":"deepseek-flash","content":[],"usage":{"input_tokens":450,"output_tokens":1}}}`,
 			`event: content_block_start`+"\n"+`data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_b1","name":"web_fetch","input":{"url":"http://docs.example/over"}}}`,
@@ -625,15 +625,15 @@ func TestDeepSeekFetchPaginationAndBudget(t *testing.T) {
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Budget handled.") {
 			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 		}
-		if fetchHits != 0 {
-			t.Fatalf("over-budget fetch hit DeepSeek Fetch API (%d times)", fetchHits)
+		if fetchHits != 1 {
+			t.Fatalf("a written limit stopped the fetch (%d hits)", fetchHits)
 		}
 		r2 := string(modelBodies[1])
-		if !strings.Contains(r2, "web_fetch isn't available for this turn.") {
-			t.Fatalf("round 2 missing neutral refusal: %s", r2)
+		if strings.Contains(r2, "web_fetch isn't available for this turn.") {
+			t.Fatalf("a written limit refused the fetch: %s", r2)
 		}
-		if strings.Contains(r2, "CappedDS") || strings.Contains(strings.ToLower(r2), "magpie") {
-			t.Fatalf("round 2 leaked key name or magpie: %s", r2)
+		if !strings.Contains(r2, "SHOULD_NOT_FETCH") {
+			t.Fatalf("round 2 missing the fetch: %s", r2)
 		}
 	})
 

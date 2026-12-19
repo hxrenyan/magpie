@@ -10,8 +10,7 @@
 // the system, then its own files.
 //
 // What it leaves: the magpie executable itself (a running program can't
-// delete itself everywhere, and the user put it there), and the Library's
-// folder while it holds skills or servers the user's agents use.
+// delete itself everywhere, and the user put it there).
 package uninstall
 
 import (
@@ -31,7 +30,6 @@ import (
 	"github.com/yetone/magpie/internal/autostart"
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/daemon"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/pii"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
@@ -204,8 +202,7 @@ func System(r *Report) {
 	}
 }
 
-// Folders are magpie's own folders Data removes, and the Library's folder
-// when it keeps that.
+// Folders are magpie's own folders Data removes.
 func Folders() (remove []string, keep string) {
 	home, _ := os.UserHomeDir()
 	add := func(p string) {
@@ -214,9 +211,6 @@ func Folders() (remove []string, keep string) {
 		}
 	}
 	cfg := appdir.Config()
-	if libraryInUse() {
-		keep = library.Dir()
-	}
 	add(cfg)
 	add(appdir.Cache())
 	if c, err := appdir.SystemCache(); err == nil {
@@ -237,28 +231,8 @@ func Folders() (remove []string, keep string) {
 	return out, keep
 }
 
-// libraryInUse says whether the Library holds skills, servers or hooks:
-// an agent given one reads it from there, or has it from there, and it
-// is the user's, so it stays. Its hidden folders are magpie's work in
-// progress (a download, an install being put together), not the user's.
-func libraryInUse() bool {
-	es, err := os.ReadDir(library.Dir())
-	if err != nil {
-		return false
-	}
-	for _, e := range es {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-			if sub, _ := os.ReadDir(filepath.Join(library.Dir(), e.Name())); len(sub) > 0 {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // Data removes magpie's own files: settings, providers, sign-ins kept by
-// magpie, usage, caches. With the Library in use, everything in magpie's
-// folder but it goes.
+// magpie, usage, caches.
 func Data(r *Report) {
 	remove, keep := Folders()
 	for _, p := range remove {

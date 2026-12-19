@@ -124,9 +124,6 @@ func StartWeb(addr, version string) (*Web, error) {
 	}
 	w := &Web{Addr: ln.Addr().String(), key: key, quit: make(chan struct{})}
 	host, port, _ := net.SplitHostPort(w.Addr)
-	// artifacts' links name the page's address when it has a public one
-	// (#7665)
-	gateway.SetArtifactsAt(ArtifactsAt())
 	if ip := net.ParseIP(host); ip == nil || ip.IsUnspecified() {
 		host = "127.0.0.1"
 	}
@@ -204,7 +201,6 @@ func (w *Web) Close() {
 		w.srv.Close()
 		close(pageDone)
 	}
-	gateway.SetArtifactsAt("")
 	// The gateway keeps idle Claude sessions as it ends. Wait for that
 	// before returning or replacing this process, or the next turn has
 	// to replay the whole conversation instead of resuming its session.
@@ -572,6 +568,23 @@ func NetworkLinks(port, key string) []string {
 	return out
 }
 
+// WebURL 是 MAGPIE_WEB_URL，反代后面 magpie web 自己的地址，去掉末尾斜杠。
+// 没设置，或不是普通的 http(s) 地址，就返回空。
+func WebURL() string {
+	v := strings.TrimSpace(os.Getenv("MAGPIE_WEB_URL"))
+	if v == "" {
+		return ""
+	}
+	if !strings.Contains(v, "://") {
+		v = "https://" + v
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return ""
+	}
+	return strings.TrimRight(u.String(), "/")
+}
+
 // PageAt is the page's own address behind a reverse proxy, without a
 // trailing slash: MAGPIE_WEB_URL, else MAGPIE_PUBLIC_URL when it names a
 // proxy, path and all: one with no port (https://magpie.example.com,
@@ -658,7 +671,7 @@ func closesWhenDraining(h http.Handler) http.Handler {
 // webHandler is what `magpie web` on port serves: the page and its API
 // behind the key, or box's sign-in, compressed for the browser.
 func webHandler(port, key, where string, box boxSignIn, page http.Handler) http.Handler {
-	return webCompressed(webArtifactPages(webGuard("magpie_web_"+port, key, where, box, webArtifactLinks(webOwnPage(page)))))
+	return webCompressed(webGuard("magpie_web_"+port, key, where, box, webOwnPage(page)))
 }
 
 // webOwnPage turns away a request for /api that another page sent with
@@ -827,7 +840,7 @@ func ownWeb(w Windows) bool { _, ok := w.(webHost); return ok }
 // copy.
 func onePort(signedIn func(*http.Request) bool, page http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if !gateway.ClientPath(r.URL.Path) || strings.HasPrefix(r.URL.Path, gateway.ArtifactPagePath) && (!gateway.ArtifactsOpenAway() || webArtifactTab(r) && signedIn(r)) {
+		if !gateway.ClientPath(r.URL.Path) {
 			page.ServeHTTP(rw, r)
 			return
 		}

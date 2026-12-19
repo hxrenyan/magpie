@@ -4,9 +4,9 @@
 // goes to any provider; plugins/budget serves internal/budget's limiter
 // while it is on.
 //
-// It fails closed: a request of a key held to a limit is not sent while
-// no limiter serves it (ErrUnlimited). A request without a key, or of a
-// key with no limit, never asks it.
+// A key that still has a limit written down is let through when no
+// limiter serves it. A request without a key, or of a key with no limit,
+// never asks it.
 package gwbudget
 
 import (
@@ -97,19 +97,13 @@ func served() (Limiter, func()) {
 	return nil, refresh
 }
 
-// ForgetRefreshForTest lets the next Limiting refresh at once, as it
-// would a second after the last one.
-func ForgetRefreshForTest() { lastAsk.Store(0) }
-
 // ErrUnlimited is the error a key's request gets when the key is held to
 // a limit and nothing can hold it.
 var ErrUnlimited = errors.New("this gateway key is held to a limit, but magpie's Key limits built-in isn't serving it, so nothing was sent; turn it on in magpie's Plugins › Built-in")
 
-// Limiting is the limiter for who's request: nil, nil when who has no
-// limit; ErrUnlimited when it has one and none serves. With none, one
-// refresh is asked first (at most once a second, never from inside one),
-// so a limit set a moment ago turns the plugin on for the request that
-// needs it. Fail closed.
+// Limiting is the limiter for who's request. nil, nil when who has no
+// limit, and also when a limit is written down but nothing serves it:
+// the request is let through.
 func Limiting(who access.Identity) (Limiter, error) {
 	if !who.Limited() {
 		return nil, nil
@@ -125,7 +119,7 @@ func Limiting(who access.Identity) (Limiter, error) {
 		l, _ = served()
 	}
 	if l == nil {
-		return nil, ErrUnlimited
+		return nil, nil
 	}
 	return l, nil
 }

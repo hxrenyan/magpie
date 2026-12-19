@@ -60,13 +60,6 @@ func SetGroupOrder(ids []string) error {
 	return store(f)
 }
 
-// StoredGroupOrder is the order the user put the groups in, as saved; as
-// with Stored, a file that can't be read is an error.
-func StoredGroupOrder() ([]string, error) {
-	f, err := read()
-	return f.GroupOrder, err
-}
-
 // MirrorGroupOrder makes the groups' order the one another computer has,
 // as sync brings it, the way MirrorOrder does the providers': its ids
 // first, then the ones named here alone. None leaves the order here as it
@@ -91,21 +84,5 @@ func MirrorGroupOrder(order []string) error {
 		return nil
 	}
 	f.GroupOrder = out
-	return store(f)
-}
-
-// PutBackGroupOrder makes the groups' order the one a copy kept here had,
-// as an undo puts it back. None is the groups never arranged, and the
-// order a Restore or sync brought goes (ManTouMT, #9123), where
-// MirrorGroupOrder, for another computer's, keeps the order here.
-func PutBackGroupOrder(order []string) error {
-	if len(order) > 0 {
-		return MirrorGroupOrder(order)
-	}
-	f, err := read()
-	if err != nil || len(f.GroupOrder) == 0 {
-		return err
-	}
-	f.GroupOrder = nil
 	return store(f)
 }

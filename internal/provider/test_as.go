@@ -160,14 +160,6 @@ func keptHeader(k string) bool {
 	return k != "anthropic-beta"
 }
 
-// shapeHeader is one of client's headers that is the same on each of its
-// requests: kept, and no conversation's own. One that differs between two
-// of the client's windows would write the file again on each of their
-// requests (#3394).
-func shapeHeader(k string) bool {
-	return keptHeader(k) && !conversationHeader(k)
-}
-
 // SawClient notes the headers the gateway let go on as client sent them,
 // for a test asked as client to ask with, and Codex's client_metadata, the
 // member of the Responses body it let go on (meta; nil when it went on in

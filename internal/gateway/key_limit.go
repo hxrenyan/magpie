@@ -27,20 +27,14 @@ var limitClock = time.Now
 // and only its model on any other refusal (#2077).
 const remoteKeyLimitHeader = "X-Magpie-Limit-Reset"
 
-// keyLimited holds a gateway key's requests to its limit (#585, see
-// package budget for the rules): one that would go over is refused with a
-// 429 before any provider is asked, saying the key, the limit and when it
-// resets; one let in holds a reservation until it ends. A realtime
-// session's upgrade (a GET) is held as a request is, its reservation for
-// as long as the session lasts. A key with a limit
-// while plugins/budget is off is refused with a 503, and nothing is sent. Reads, the
-// bridge's tool callbacks and counting tokens cost nothing and pass.
+// keyLimited used to hold a gateway key's requests to its limit. A limit
+// written on a key is still reported, and the request is let through:
+// nothing is refused and nothing is reserved. Reads, the bridge's tool
+// callbacks and counting tokens pass as they did.
 //
-// A limit of some models (access.Limit.Models) holds a request that names
-// one of them here, and its spent ones are put on the request's caller
-// (access.Identity.Spent), for every route to leave their models out of
-// its candidates: a routing group's request goes on to the others, and
-// counting tokens on a spent one is refused as serving it would be.
+// A limit of some models (access.Limit.Models) is reported with the
+// key's other limits. Nothing is spent, so no model is left out of a
+// request's candidates.
 func keyLimited(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		who := access.Caller(r.Context())
@@ -136,10 +130,10 @@ func withSpent(r *http.Request, who access.Identity, now time.Time) *http.Reques
 	return r.WithContext(access.WithIdentity(r.Context(), who))
 }
 
-// reserveFor holds a request of who's to its key's limits through the
-// gateway's budget point (gwbudget): its release, or why it isn't let in,
-// a gwbudget.Refusal or, for a key held to a limit while no limiter serves
-// it, gwbudget.ErrUnlimited. A request without a limit is let in as it is.
+// reserveFor asks the gateway's budget point (gwbudget) about who's
+// request. A key with a limit written down is let through when no limiter
+// serves, and when the limiter allows it. A request without a limit is
+// let in as it is.
 func reserveFor(who access.Identity, size int64, model string, now time.Time) (release func(), err error) {
 	l, err := gwbudget.Limiting(who)
 	if err != nil {

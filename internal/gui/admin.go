@@ -123,9 +123,7 @@ func adminAPI() http.Handler {
 	app := http.NewServeMux()
 	providerRoutes(app, nil)
 	callerKeyRoutes(app)
-	libraryRoutes(app, nil)
 	mux := http.NewServeMux()
-	adminLibraryRoutes(mux, app)
 	for _, ar := range adminRoutes {
 		mux.HandleFunc(ar.pattern, func(w http.ResponseWriter, r *http.Request) {
 			if ar.actions != nil && !slices.Contains(ar.actions, r.PathValue("action")) {

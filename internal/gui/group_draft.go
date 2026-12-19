@@ -15,6 +15,11 @@ import (
 	"github.com/yetone/magpie/internal/settings"
 )
 
+// completeAs 不再向侧路模型提问。记忆和资料库市场已经去掉，路由组草稿也没有模型可问。
+func completeAs(*gateway.Server, string, string, context.Context, string, string, string, string) (string, error) {
+	return "", errors.New("magpie no longer asks a side model for this")
+}
+
 // draftAsk is how a group draft asks its model: through the gateway this
 // magpie serves, as magpie's own work (routed, masked and counted). A
 // test sets it to a fake.

@@ -870,7 +870,10 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":""}'
 
 	spendErr := make(chan error, 1)
 	go func() {
-		deadline := time.Now().Add(5 * time.Second)
+		// the first fetch can take as long as web_fetch's own wait; giving
+		// up without the spent file leaves the script's loop running until
+		// the package times out
+		deadline := time.Now().Add(35 * time.Second)
 		for time.Now().Before(deadline) {
 			if _, err := os.Stat(afterFirstFile); err == nil {
 				budget.Append(usage.Record{
@@ -886,6 +889,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":""}'
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
+		_ = os.WriteFile(spentFile, []byte("1"), 0o600)
 		spendErr <- fmt.Errorf("timed out waiting for first fetch")
 	}()
 
@@ -906,13 +910,12 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":""}'
 	if resp.StatusCode != 200 || !strings.Contains(body, "budget-done") {
 		t.Fatalf("status=%d body=%s", resp.StatusCode, body)
 	}
-	// the fetch within the budget shows its page, the one past it an
-	// error card telling nothing of the key or its limit
+	// both fetches show their page; a written limit refuses neither
 	if strings.Contains(body, `"tool_use"`) || strings.Contains(body, "mcp__tools") || strings.Contains(body, "mcp__magpie") ||
-		strings.Count(body, `"type":"web_fetch_tool_result"`) != 2 || !strings.Contains(body, `"error_code":"unavailable"`) {
-		t.Fatalf("client saw magpie's web_fetch call, or not its two cards: %s", body)
+		strings.Count(body, `"type":"web_fetch_tool_result"`) != 2 || strings.Contains(body, `"error_code":"unavailable"`) {
+		t.Fatalf("client saw magpie's web_fetch call, or a fetch was refused: %s", body)
 	}
-	if strings.Contains(strings.ToLower(body), "capped") || strings.Contains(body, "500 of") || strings.Contains(strings.ToLower(body), "limit") {
+	if strings.Contains(strings.ToLower(body), "capped") || strings.Contains(body, "500 of") {
 		t.Fatalf("the client was told of the key's limit: %s", body)
 	}
 
@@ -926,20 +929,10 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":""}'
 	if raw2, err := os.ReadFile(res2File); err != nil || json.Unmarshal(raw2, &mr2) != nil {
 		t.Fatalf("second MCP result missing or invalid: %v %s", err, string(raw2))
 	}
-	if !mr2.IsError || len(mr2.Content) == 0 {
-		t.Fatalf("over-budget fetch should return IsError=true, got %+v", mr2)
+	if mr2.IsError || len(mr2.Content) == 0 || !strings.Contains(fmt.Sprint(mr2.Content[0]["text"]), "LIVE_PAGE_BODY") {
+		t.Fatalf("a written limit refused the second fetch: %+v", mr2)
 	}
-	refusalText := fmt.Sprint(mr2.Content[0]["text"])
-	if strings.Contains(strings.ToLower(refusalText), "magpie") ||
-		strings.Contains(refusalText, "Capped") ||
-		strings.Contains(refusalText, "500") ||
-		strings.ContainsAny(refusalText, "0123456789") {
-		t.Fatalf("budget refusal leaked internal magpie/key/limit text to model: %q", refusalText)
-	}
-	if refusalText != "web_fetch isn't available for this turn." {
-		t.Fatalf("unexpected neutral refusal text sent to model: %q", refusalText)
-	}
-	if publicHits.Load() != 1 {
-		t.Fatalf("over-budget fetch reached upstream server: publicHits=%d, want 1", publicHits.Load())
+	if publicHits.Load() != 2 {
+		t.Fatalf("publicHits=%d, want 2", publicHits.Load())
 	}
 }

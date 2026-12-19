@@ -1267,7 +1267,7 @@ cannot replace content fetched after clearing the store.
 `GET /api/sessions/markdown` and `POST /api/sessions/export` take the same
 choice: a native session is written from its file (`sessions.WriteMarkdown`),
 and otherwise a known gateway session from what its transcript reads
-(`sessions.WriteGatewayMarkdown`, "Recorded by: magpie's gateway", with a note
+(`sessions.WriteGatewaySessionMarkdownKept`, "Recorded by: magpie's gateway", with a note
 when turns or a part's end weren't kept). A magpie that others reach as a
 remote magpie has no file of their agents' sessions, so this is the only way
 it can export them. Both take `only=said` (the Sessions page's Export
@@ -2381,7 +2381,7 @@ arguments are never kept, not even masked.
   and `/v1/videos` itself, so it reports each call it answered to the
   gateway's image MCP server with the JSON-RPC method `magpie/toolCalled`
   (`gateway.MCPCalledMethod`, params `MCPCalled`: tool, ms, model,
-  error); a tool not Magpie Image's is -32602. Behind the [MCP router](mcp-router.md) it sends none: the router's `tools/call` is the row. An older gateway that
+  error); a tool not Magpie Image's is -32602. Behind the MCP router it sends none: the router's `tools/call` is the row. An older gateway that
   doesn't know the method just leaves the call unlisted.
 - **Counted nowhere:** `Record.IsProbe` is true for these rows, so they
   ride the probe lane above: listed (`probeChunk`, kept as they are),

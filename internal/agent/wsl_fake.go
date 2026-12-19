@@ -114,26 +114,6 @@ func StartFakeWSL(name string) {
 	}
 }
 
-// FakeWSLBusy, for other packages' tests, has FakeWSL's wsl.exe take late
-// to list the running distros, while a read waits for it only 20ms
-// (wslRunningWait), as on a busy Windows (#8890): a read takes a running
-// distro as stopped, and WSLRunsAsked waits for the answer. Call it after
-// FakeWSL; the returned func puts both back.
-func FakeWSLBusy(late time.Duration) func() {
-	run, wait := wslRun, wslRunningWait
-	wslRunningWait = 20 * time.Millisecond
-	wslRun = func(d time.Duration, args ...string) ([]byte, error) {
-		if strings.Join(args, " ") == "-l --running -q" {
-			time.Sleep(late)
-		}
-		return run(d, args...)
-	}
-	wsl.Lock()
-	wsl.runAt = time.Time{}
-	wsl.Unlock()
-	return func() { wslRun, wslRunningWait = run, wait }
-}
-
 // FakeWSLRuns is how many commands magpie ran in FakeWSL's distro name
 // (wsl.exe -d name …), each of which starts a stopped distro.
 func FakeWSLRuns(name string) int {
@@ -205,14 +185,3 @@ func fakeLinks(root string, argv []string) ([]byte, error) {
 
 // realWSLRun is wsl.exe itself, for FakeWSLRealLinks.
 var realWSLRun = wslRun
-
-// FakeWSLRealLinks, for a test on Windows with a real distro behind
-// FakeWSL's root (\\wsl.localhost\<distro>), has the links in it made,
-// read and removed by the real wsl.exe, in that distro alone.
-func FakeWSLRealLinks() (restore func()) {
-	exec := wslExec
-	wslExec = func(distro string, argv ...string) ([]byte, error) {
-		return realWSLRun(30*time.Second, append([]string{"-d", distro, "--exec"}, argv...)...)
-	}
-	return func() { wslExec = exec }
-}

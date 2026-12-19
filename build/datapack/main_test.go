@@ -20,10 +20,6 @@ func TestFindsEveryPackedSnapshot(t *testing.T) {
 	}
 	for _, want := range []string{
 		"../../internal/codexcat/codex_instructions.json",
-		"../../internal/library/market_claude.json",
-		"../../internal/library/market_pi.json",
-		"../../internal/library/market_servers.json",
-		"../../internal/library/market_skills.json",
 	} {
 		if !slices.Contains(names, filepath.FromSlash(want)) {
 			t.Errorf("%s is not packed; found %q", want, names)

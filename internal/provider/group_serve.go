@@ -49,10 +49,10 @@ func GateGroups(refresh func()) (stop func()) {
 	return holdGate(&groupGate.gated)
 }
 
-// ServeGroups serves the user's own groups until remove: plugins/groups
-// calls it while it is on.
+// ServeGroups 不再把用户自建的路由组交给网关。自动发现的故障转移组不受影响。
+// 旧的 plugins/groups 会调用它；现在调用了也不列出、不路由这些组。
 func ServeGroups() (remove func()) {
-	return holdGate(&groupGate.served)
+	return func() {}
 }
 
 // holdGate holds n until the func it gives is called. What is built from

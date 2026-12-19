@@ -149,10 +149,6 @@ func Start(t testing.TB, o Options) *Server {
 	return s
 }
 
-// Close ends the server's listener and leaves its connections up: a
-// test of what a tunnel does when the server goes away.
-func (s *Server) Close() { s.ln.Close() }
-
 // Targets is the host:port of every channel opened through the server.
 func (s *Server) Targets() []string {
 	s.mu.Lock()

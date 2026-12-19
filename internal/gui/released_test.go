@@ -107,7 +107,4 @@ func TestSettingsPickersPutTheNewestFirst(t *testing.T) {
 	if got := relay(settingsState().TitleModels); !slices.Equal(got, want) {
 		t.Errorf("titles\n got %v\nwant %v", got, want)
 	}
-	if got := relay(servedModels()); !slices.Equal(got, want) {
-		t.Errorf("side jobs\n got %v\nwant %v", got, want)
-	}
 }

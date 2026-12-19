@@ -614,8 +614,8 @@ func TestResponsesSocketGuards(t *testing.T) {
 		t.Errorf("%d calls", u.calls())
 	}
 
-	// a limit counts each turn: 350 tokens a turn, 700 allowed
-	setLimit(t, keys[1].ID, &access.Limit{Period: "day", Tokens: 700})
+	// a limit written on the key does not stop a later turn
+	setLimit(t, keys[1].ID, &access.Limit{Period: "day", Tokens: 1})
 	c, _, err = dialSock(t, ts, "/v1/responses", remote(secrets[1]))
 	if err != nil {
 		t.Fatal(err)
@@ -629,10 +629,10 @@ func TestResponsesSocketGuards(t *testing.T) {
 		prev = last(got).Get("response.id").String()
 	}
 	got = c.turn(create(prev, userMore))
-	if e := last(got); e.Get("type").String() != "error" || e.Get("status").Int() != http.StatusTooManyRequests {
-		t.Errorf("past the limit: %v", got)
+	if last(got).Get("type").String() != "response.completed" {
+		t.Errorf("a written limit refused the turn: %v", got)
 	}
-	if u.calls() != 3 {
+	if u.calls() != 4 {
 		t.Errorf("%d calls", u.calls())
 	}
 }

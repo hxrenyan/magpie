@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/update"
 )
@@ -20,10 +19,7 @@ import (
 // with, usemagpie.ai is told which plugins Discover lists are installed
 // and on here (plugin.Public: never a private repository, a folder or a
 // package no list names), under the same random id; it counts the
-// computers that said so in the last seven days. The Library's MCP
-// servers go the same way, for the market's order and counts: those the
-// market lists from what ships with magpie, by their market ids
-// (library.PublicServers), never a server of the user's own. A like is
+// computers that said so in the last seven days. A like is
 // the user's own act, sent when they make it.
 
 // Site takes the day's plugins and the likes; MAGPIE_SITE_HOST points
@@ -35,11 +31,11 @@ func Site() string {
 	return update.Site
 }
 
-// publicPlugins is plugin.Public, and publicServers
-// library.PublicServers; tests put their own.
+// publicPlugins is plugin.Public; tests put their own. publicServers is
+// empty: the Library's market is gone.
 var (
 	publicPlugins = plugin.Public
-	publicServers = library.PublicServers
+	publicServers = func() []string { return nil }
 )
 
 // sendPlugins tells usemagpie.ai the plugins installed here Discover

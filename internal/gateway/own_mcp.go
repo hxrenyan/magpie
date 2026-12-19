@@ -7,25 +7,19 @@ import (
 	"slices"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/gwtool"
 	"github.com/yetone/magpie/internal/mcpauth"
-	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
 
 // OwnMCPPath lists the MCP servers magpie serves itself (web search,
-// image recognition, image generation, memory, the plugins' tools) that are on
-// now, for an app that gives a model the Library's servers and wants
-// magpie's own beside them: the community chat page (ferock on Discord),
-// which read only library.json. A server is listed while an agent that
-// mounts it would get its tools to work: the search while plugins/search
-// serves and something searches (canSearch), image recognition while a
-// model sees (seer: not Off in Settings), image generation while a model
-// draws (drawer: not Off), the plugin tools while plugins/tools serves
-// and a plugin that is on gives a tool. Each is named as its own
-// initialize names it, with its path on this gateway; nothing in it is a
-// secret.
+// image recognition, image generation, sessions, settings, mailbox) that
+// are on now. A server is listed while an agent that mounts it would get
+// its tools to work: the search while something searches (canSearch),
+// image recognition while a model sees (seer: not Off in Settings), image
+// generation while a model draws (drawer: not Off). Each is named as its
+// own initialize names it, with its path on this gateway; nothing in it
+// is a secret.
 const OwnMCPPath = "/v1/magpie/mcp"
 
 // OwnMCP is one of magpie's own MCP servers, as OwnMCPPath lists it.
@@ -34,10 +28,6 @@ type OwnMCP struct {
 	Title string `json:"title"`
 	Path  string `json:"path"` // on this gateway, Streamable HTTP
 }
-
-// toolsOn is how many plugins that are on give a tool, from the note the
-// host keeps (never starting it); a variable for tests.
-var toolsOn = plugin.ToolsOn
 
 // ownMCP are magpie's own MCP servers that are on now.
 func ownMCP() []OwnMCP {
@@ -51,9 +41,7 @@ func ownMCP() []OwnMCP {
 	if _, ok := drawer(); ok {
 		out = append(out, OwnMCP{imageServerName, "Magpie Image", ImageMCPPath})
 	}
-	// memory is always there: it needs no model
-	out = append(out, OwnMCP{memoryServerName, "Magpie Memory", MemoryMCPPath})
-	// and so are the sessions: it reads what Settings › Sessions allows
+	// the sessions: it reads what Settings › Sessions allows
 	out = append(out, OwnMCP{sessionsServerName, "Magpie Sessions", SessionsMCPPath})
 	// and the settings, where this build has their tools
 	if SettingsMCP != nil {
@@ -61,15 +49,6 @@ func ownMCP() []OwnMCP {
 	}
 	// and the mailbox: channels the agents here write to each other in
 	out = append(out, OwnMCP{mailboxServerName, "Magpie Mailbox", MailboxMCPPath})
-	// and the artifacts: pages kept on this computer
-	out = append(out, OwnMCP{artifactsServerName, "Magpie Artifacts", ArtifactsMCPPath})
-	if gwtool.Served(gwtool.PluginTools) {
-		// a note that can't be read says nothing: the server is listed,
-		// and its tools/list tells
-		if n, err := toolsOn(); err != nil || n > 0 {
-			out = append(out, OwnMCP{"magpie-tools", "Magpie Plugin Tools", ToolsMCPPath})
-		}
-	}
 	return out
 }
 
@@ -122,7 +101,7 @@ func signedInMCP(who access.Identity) []SignedInMCP {
 // of the servers and tools a gateway key may use (wakaka on Discord). The
 // plugin tools' server is listed with no tools when they can't be read:
 // it can still be given whole.
-func OwnMCPTools(ctx context.Context) []OwnMCPServer {
+func OwnMCPTools(_ context.Context) []OwnMCPServer {
 	out := []OwnMCPServer{}
 	for _, o := range ownMCP() {
 		s := OwnMCPServer{Name: o.Name, Title: o.Title}
@@ -133,21 +112,12 @@ func OwnMCPTools(ctx context.Context) []OwnMCPServer {
 			s.Tools = []string{visionMCPTool}
 		case imageServerName:
 			s.Tools = []string{GenerateImageTool, GenerateVideoTool, GenerationResultTool}
-		case memoryServerName:
-			s.Tools = []string{memorySearchTool, memorySaveTool, memoryForgetTool, memoryContextTool}
 		case sessionsServerName:
 			s.Tools = []string{sessionsSearchTool, sessionsReadTool}
 		case settingsServerName:
 			s.Tools = settingsToolNames()
 		case mailboxServerName:
 			s.Tools = []string{mailboxListTool, mailboxPostTool, mailboxReadTool, mailboxWaitTool}
-		case artifactsServerName:
-			s.Tools = []string{artifactPublishTool, artifactReadTool, artifactListTool, artifactOpenTool, artifactShareTool, artifactDeleteTool}
-		case "magpie-tools":
-			ts, _ := servedTools(ctx)
-			for _, t := range ts {
-				s.Tools = append(s.Tools, t.name)
-			}
 		}
 		out = append(out, s)
 	}
@@ -161,58 +131,9 @@ type OwnMCPServer struct {
 	Tools []string `json:"tools"`
 }
 
-// OwnToolDead is whether tool, at magpie's own route (SearchMCPPath,
-// VisionMCPPath, ImageMCPPath), can only answer now with how to set it
-// up: web_search while nothing here searches, analyze_image while no
-// model sees, generate_image while none draws. One the user turned off
-// (Plugins › Built-in, Settings › Models › Images) is not: it says it
-// is off, as they chose. The other tools of the same servers (web_fetch,
-// the video tools) answer either way. The hub gives a Remote magpie's
-// copy of a dead one in its place (library/bridge_mcp.go): Norcleeh's
-// agents took the local web_search over the copy of the magpie in their
-// container that searches.
-func OwnToolDead(route, tool string) bool {
-	switch {
-	case route == SearchMCPPath && tool == searchMCPTool:
-		return searchServed() && !canSearch()
-	case route == VisionMCPPath && tool == visionMCPTool:
-		_, ok := seer()
-		return !ok && provider.HeldSettings().Vision != "off"
-	case route == ImageMCPPath && tool == GenerateImageTool:
-		_, ok := drawer()
-		return !ok && settings.Shared().ImageGen != "off"
-	}
-	return false
-}
-
 // ownDeadable are the route and tool of each one OwnToolDead can find
 // dead.
 var ownDeadable = [][2]string{{SearchMCPPath, searchMCPTool}, {VisionMCPPath, visionMCPTool}, {ImageMCPPath, GenerateImageTool}}
-
-// OwnDeadTools are the tools at magpie's own route that OwnToolDead
-// finds dead now, for the Library's page to say a Remote magpie's router
-// gives its copy of them.
-func OwnDeadTools(route string) []string {
-	var out []string
-	for _, rt := range ownDeadable {
-		if rt[0] == route && OwnToolDead(rt[0], rt[1]) {
-			out = append(out, rt[1])
-		}
-	}
-	return out
-}
-
-// OwnDeadState is which of OwnToolDead's tools are dead now, for the
-// hub's Version: a change gives its clients the list again.
-func OwnDeadState() string {
-	b := []byte("000")
-	for i, rt := range ownDeadable {
-		if OwnToolDead(rt[0], rt[1]) {
-			b[i] = '1'
-		}
-	}
-	return string(b)
-}
 
 // OwnUnready is why magpie's own server name (Magpie Web Search, Magpie
 // Image Recognition, Magpie Image) can't answer yet, in English for the

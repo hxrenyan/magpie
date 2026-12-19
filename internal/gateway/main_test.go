@@ -16,7 +16,6 @@ import (
 	"github.com/yetone/magpie/internal/gwmw"
 	"github.com/yetone/magpie/internal/gwtool"
 	"github.com/yetone/magpie/internal/masking"
-	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/routes"
@@ -181,20 +180,14 @@ var masked, chained func()
 
 func serveMiddleware() {
 	masked = gwmw.Mask(masking.Masker{})
-	chained = gwmw.Use(middleware.Chain{})
+	// 网关中间件已去掉，链是空的。
+	chained = func() {}
 }
 
 // withoutMasker takes the masker away for t, as plugins/redact off does.
 func withoutMasker(t *testing.T) {
 	masked()
 	t.Cleanup(func() { masked = gwmw.Mask(masking.Masker{}) })
-}
-
-// withoutMiddleware takes the JS middleware chain away for t, as
-// plugins/middleware off does.
-func withoutMiddleware(t *testing.T) {
-	chained()
-	t.Cleanup(func() { chained = gwmw.Use(middleware.Chain{}) })
 }
 
 func serveRotation() {

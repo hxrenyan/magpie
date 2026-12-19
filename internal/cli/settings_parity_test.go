@@ -208,17 +208,8 @@ var cliForRoute = map[string]string{
 	"POST /api/settings/search-count":      "magpie search count",
 	"POST /api/settings/update-mirror":     "magpie update mirror",
 	"POST /api/sync":                       "magpie sync",
-	"GET /api/artifacts":                   "magpie artifacts",
-	"POST /api/artifacts/delete":           "magpie artifacts delete",
-	"POST /api/artifacts/share":            "magpie artifacts share",
-	"POST /api/artifacts/unshare":          "magpie artifacts unshare",
-	"POST /api/artifacts/owner-link":       "magpie artifacts open-shared",
-	"GET /api/davsync":                     "magpie webdav",
-	"POST /api/backup/export":              "magpie backup",
-	"POST /api/backup/import":              "magpie restore",
 	"GET /api/datafolder":                  "magpie data",
 	"POST /api/datafolder/{action}":        "magpie data move",
-	"POST /api/davsync/{action}":           "magpie webdav",
 	"GET /api/caller-keys":                 "magpie gateway-key list",
 	"POST /api/caller-keys/{action}":       "magpie gateway-key",
 	"GET /api/caller-keys/account-windows": "magpie quota", // the windows `gateway-key limit <id> account` takes
@@ -239,11 +230,6 @@ var cliForRoute = map[string]string{
 	"POST /api/settings/mtls":              "magpie mtls on",
 	"POST /api/settings/mtls/issue":        "magpie mtls issue",
 	"POST /api/settings/mtls/revoke":       "magpie mtls revoke",
-	"GET /api/library":                     "magpie library",
-	"GET /api/library/native":              "magpie library native",
-	"POST /api/library/{what}/{action}":    "magpie library",
-	"POST /api/library/skills/diff":        "magpie library skill diff",
-	"POST /api/memory/digest":              "magpie library instructions memory",
 	"GET /api/plugins":                     "magpie plugin",
 	"POST /api/plugins/{op}":               "magpie plugin",
 	"GET /api/login/usage":                 "magpie quota",
@@ -413,8 +399,6 @@ var notYet = map[string]string{
 	"POST /api/warm-all":                         A,  // api.go: All accounts warms every account in use (5bd41301b)
 	"POST /api/warm-now":                         A,  // api.go
 	"POST /api/window/{action}":                  W,  // api.go
-	"GET /api/autobackup":                        S2, // backup.go: Back up by itself
-	"POST /api/autobackup/{action}":              S2, // backup.go
 	"GET /api/archive":                           S2, // archive.go
 	"GET /api/archive/file":                      S2, // archive.go
 	"POST /api/archive/export":                   S2, // archive.go
@@ -475,90 +459,6 @@ var notYet = map[string]string{
 	"POST /api/masking/words/export":             W,  // masking.go: Save as a file; `magpie settings list` says the words
 	"POST /api/masking/preview":                  U,  // masking.go
 	"POST /api/masking/values":                   U,  // masking.go
-	"GET /api/library/bili":                      L,  // library.go
-	"GET /api/library/bili/settings":             L,  // library.go
-	"GET /api/library/ctxmode":                   L,  // library.go
-	"GET /api/library/icon":                      W,  // library.go
-	"GET /api/library/mcp-icon/{name}":           W,  // library.go
-	"GET /api/library/market/servers":            L,  // library.go
-	"GET /api/library/market/skills":             L,  // library.go
-	"GET /api/library/market/pi":                 L,  // library.go
-	"GET /api/library/market/claude":             L,  // library.go
-	"GET /api/library/plugin-tags":               L,  // library.go: the newer release tags a pinned plugin is offered; plugins have no update command yet
-	"GET /api/library/mcp-signin/{id}":           L,  // library.go
-	"GET /api/library/omp":                       L,  // library.go
-	"GET /api/library/servers/unused":            L,  // library_unused.go: the MCP page's 30-day line; `magpie library mcp off` turns one off
-	"GET /api/library/pi":                        L,  // library.go
-	"GET /api/library/rtk":                       L,  // library.go
-	"GET /api/library/share/state":               L,  // library_share.go: what is shared from here; the market has no command yet
-	"GET /api/library/skill":                     L,  // library.go
-	"GET /api/library/check/skills":              L,  // library.go: the skill check's findings; no command yet
-	"POST /api/library/bili":                     L,  // library.go
-	"POST /api/library/bili/install":             L,  // library.go
-	"POST /api/library/bili/settings":            L,  // library.go
-	"POST /api/library/bili/update":              L,  // library.go
-	"POST /api/library/ctxmode":                  L,  // library.go
-	"POST /api/library/ctxmode/update":           L,  // library.go
-	"POST /api/library/market/about":             L,  // library.go
-	"POST /api/library/check/market":             L,  // library.go: a market skill's check before it is added
-	"GET /api/library/check/servers":             L,  // library.go: the MCP server check's findings; no command yet
-	"GET /api/library/check/plugins":             L,  // library.go: the plugin check's findings (gandli on X); no command yet
-	"GET /api/library/check/subagents":           L,  // library.go: the prompt check's findings (gandli on X); no command yet
-	"GET /api/library/check/commands":            L,  // library.go: the prompt check's findings (gandli on X); no command yet
-	"POST /api/library/check/market-server":      L,  // library.go: a market MCP server's check before it is added
-	"POST /api/library/market/translate":         L,  // library.go: Discover's descriptions in the GUI's language
-	"POST /api/library/mcp-account":              L,  // library.go
-	"POST /api/library/mcp-icon":                 W,  // library.go: the picture comes from the window's file picker
-	"POST /api/library/mcp-signin":               L,  // library.go
-	"POST /api/library/mcp-signin/{id}/callback": L,  // library.go: the pasted callback URL finishes a sign-in whose loopback the browser can't reach
-	"POST /api/library/mcp-signin/{id}/cancel":   L,  // library.go
-	"POST /api/library/mcp-signout":              L,  // library.go
-	"POST /api/library/mcp/check":                L,  // library.go
-	"POST /api/library/mcp/reconnect":            L,  // library.go: a server connected to anew, then checked; no command yet
-	"POST /api/library/mcp/config":               L,  // library.go
-	"POST /api/library/omp":                      L,  // library.go
-	"POST /api/library/omp/install":              L,  // library.go
-	"POST /api/library/omp/remove":               L,  // library.go
-	"POST /api/library/pi":                       L,  // library.go
-	"POST /api/library/pi/copy":                  L,  // library.go
-	"POST /api/library/pi/install":               L,  // library.go
-	"POST /api/library/pi/remove":                L,  // library.go
-	"POST /api/library/projects/choose":          W,  // library.go
-	"POST /api/library/reveal":                   W,  // library.go
-	"POST /api/library/rtk":                      L,  // library.go
-	"POST /api/library/rtk/install":              L,  // library.go
-	"POST /api/library/rtk/path":                 L,  // library.go
-	"POST /api/library/rtk/upgrade":              L,  // library.go
-	"POST /api/library/share/{action}":           L,  // library_share.go: share, unshare, the market and likes; no command yet
-	"POST /api/library/skills/check":             L,  // library.go
-	"POST /api/library/plugins/check":            L,  // library.go: which plugins changed at their sources, for the page's Update available
-	"POST /api/library/skills/probe":             L,  // library.go
-	"GET /api/library/download":                  W,  // library.go: the bar of a download the window started
-	"POST /api/library/download/cancel":          W,  // library.go: that bar's x
-	"POST /api/library/plugins/probe":            L,  // library.go
-	"POST /api/library/subagents/probe":          L,  // library.go
-	"POST /api/library/commands/probe":           L,  // library.go
-	"GET /api/memory":                            L,  // memory.go
-	"POST /api/memory":                           L,  // memory.go
-	"GET /api/memory/stats":                      L,  // memory.go
-	"POST /api/memory/remove":                    L,  // memory.go
-	"POST /api/memory/status":                    L,  // memory.go
-	"GET /api/memory/distill":                    L,  // memory_distill.go
-	"POST /api/memory/distill":                   L,  // memory_distill.go
-	"POST /api/memory/distill/run":               L,  // memory_distill.go
-	"POST /api/memory/distill/stop":              L,  // memory_distill.go
-	"POST /api/memory/promote":                   L,  // memory.go
-	"POST /api/memory/skill":                     L,  // memory.go
-	"POST /api/memory/decline":                   L,  // memory.go
-	"GET /api/memory/claudemem":                  L,  // memory_claudemem.go
-	"POST /api/memory/claudemem":                 L,  // memory_claudemem.go
-	"POST /api/memory/dream":                     L,  // memory_distill.go
-	"POST /api/memory/dream/run":                 L,  // memory_distill.go
-	"POST /api/memory/dream/undo":                L,  // memory_distill.go
-	"GET /api/memory/semantic":                   L,  // memory_semantic.go
-	"POST /api/memory/semantic":                  L,  // memory_semantic.go
-	"POST /api/memory/rank":                      L,  // memory_semantic.go
-	"POST /api/library/skills/regroup":           W,  // library.go
 	"GET /api/omarchy/widget":                    W,  // omarchy.go
 	"POST /api/omarchy/widget":                   W,  // omarchy.go
 	"GET /api/plugin-pages":                      W,  // pluginpage.go

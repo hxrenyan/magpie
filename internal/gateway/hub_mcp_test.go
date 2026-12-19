@@ -392,8 +392,8 @@ func TestHubMCPGuarded(t *testing.T) {
 	}
 }
 
-// A gateway key's limit holds each call: a key held to a limit nothing
-// serves is refused, and the server isn't asked.
+// A gateway key with a limit written down still calls the hub. Nothing
+// serves the limit, and the call is not refused for that.
 func TestHubMCPHeldToKeyLimit(t *testing.T) {
 	fresh(t)
 	f := &fakeHub{on: true, tools: map[string][]HubTool{"claude": {{Server: "fs", Tool: "read", Spec: hubSpec("read")}}}}
@@ -406,10 +406,10 @@ func TestHubMCPHeldToKeyLimit(t *testing.T) {
 	r := httptest.NewRequest("POST", HubMCPPath+"claude", nil).WithContext(access.WithIdentity(t.Context(), capped))
 	res, rpcErr := s.hubMCPCall(r, "claude", mcpMessage{ID: json.RawMessage("1"), Method: "tools/call", Params: json.RawMessage(`{"name":"fs__read","arguments":{}}`)})
 	b, _ := json.Marshal(res)
-	if rpcErr != nil || !strings.Contains(string(b), `"isError":true`) || !strings.Contains(string(b), "Key limits built-in") {
-		t.Errorf("a limited key with limits off: %s %v", b, rpcErr)
+	if rpcErr != nil || strings.Contains(string(b), `"isError":true`) {
+		t.Errorf("a limited key was refused: %s %v", b, rpcErr)
 	}
-	if len(f.ran()) != 0 {
+	if len(f.ran()) != 1 {
 		t.Errorf("ran %q", f.ran())
 	}
 }

@@ -1222,16 +1222,6 @@ func codexApart(shown []Entry, labels []string, listed func(Entry) bool) []strin
 	return out
 }
 
-// CodexTiers sets on m what Codex is offered on e's service tiers
-// (codexcat.Entries turns them into the entry's service_tiers): one source
-// for every list Codex is handed, the gateway's and the models.json file
-// magpie writes for a Codex CLI that names magpie its provider (#1530), and
-// the /v1/models another magpie that has this one as its provider reads
-// them from (RemoteTiers, #1234).
-func CodexTiers(m *catalog.Model, e Entry, members func(id string) []Member) {
-	CodexTiersWith(m, e, members, sync.OnceValue(UltraModels))
-}
-
 // CodexTiersWith is CodexTiers with UltraModels read through ultra, once
 // for a whole list.
 func CodexTiersWith(m *catalog.Model, e Entry, members func(id string) []Member, ultra func() map[string]bool) {
